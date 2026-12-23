@@ -125,60 +125,30 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
   ],
   projects: [
     {
-      slug: 'cajaclara-ai-agent-saas',
+      slug: 'rsh-data-streaming-platform',
       sortOrder: 1,
       category: 'DATA_AI',
       year: '2026',
-      titleEs: 'CajaClara — Agente de IA SaaS',
-      titleEn: 'CajaClara — SaaS AI Agent',
+      titleEs: 'Plataforma Nacional de Datos, Streaming y Captura Offline (RSH)',
+      titleEn: 'Nationwide Data, Streaming & Offline Capture Platform (RSH)',
       summaryEs:
-        'API SaaS sobre Google Cloud para control de caja y cuentas por cobrar que automatiza registros y consultas operativas mediante lenguaje natural y tool calling.',
+        'Caso de arquitectura como Technical Leader (PNUD / MIDES): APIs asíncronas, streaming con Amazon MSK (Kafka), microservicios en AWS ECS/Fargate y captura móvil offline en Flutter con OCR.',
       summaryEn:
-        'Google Cloud SaaS API for cashflow and accounts-receivable control, automating entries and operational queries through natural language and tool calling.',
+        'Architecture case study as Technical Leader (UNDP / MIDES): async APIs, Amazon MSK (Kafka) streaming, AWS ECS/Fargate microservices, and offline-first Flutter field capture with OCR.',
       challengeEs:
-        'Los equipos pequeños y comercios pierden horas registrando manualmente movimientos de caja, facturas por cobrar y conciliaciones en hojas de cálculo propensas a error.',
+        'Coordinar la captura de información en campo con conectividad intermitente y procesarla de forma confiable y trazable a escala nacional mediante servicios desacoplados.',
       challengeEn:
-        'Small teams and merchants spend hours manually logging cash entries, receivables, and reconciliations inside error-prone spreadsheets.',
+        'Coordinating field data capture under intermittent connectivity and processing it reliably with full lineage at nationwide scale using decoupled services.',
       architectureEs:
-        'Backend modular en Python y FastAPI desplegado sobre Google Cloud, con persistencia estructurada para libros de caja y un agente de IA basado en Gemini tool calling que traduce instrucciones en lenguaje natural a operaciones transaccionales validadas.',
+        'APIs y workers asíncronos con Python, FastAPI, PostgreSQL, Amazon MSK (Kafka / aiokafka) y colas en Redis sobre AWS (ECS/Fargate, ECR, CloudWatch Logs y Secrets Manager). Aplicación móvil en Flutter con almacenamiento offline y escaneo OCR de documentos (DPI), más PoC de gobierno y trazabilidad con OpenMetadata en Docker.',
       architectureEn:
-        'Modular Python and FastAPI backend running on Google Cloud with structured ledger persistence and a Gemini tool-calling agent that translates natural-language requests into validated transactional operations.',
+        'Async APIs and workers built with Python, FastAPI, PostgreSQL, Amazon MSK (Kafka / aiokafka), and Redis queues on AWS (ECS/Fargate, ECR, CloudWatch Logs, Secrets Manager). Offline-first Flutter mobile app with ID document OCR, alongside an OpenMetadata governance proof-of-concept in Docker.',
       impactEs:
-        'Reduce la fricción operativa permitiendo registrar movimientos, consultar saldos pendientes y generar resúmenes de cobranza desde flujos conversacionales auditables.',
+        'Base técnica resiliente para ingesta, validación y despliegue ordenado en múltiples ambientes, priorizando disponibilidad, calidad y trazabilidad del dato.',
       impactEn:
-        'Cuts operational friction by letting teams record transactions, check pending balances, and generate receivables summaries through auditable conversational flows.',
-      tags: ['Python', 'FastAPI', 'Gemini Tool Calling', 'GCP', 'AI Agents'],
-      coverImagePath: '/assets/project-cajaclara.jpg',
-      repoUrl: '',
-      liveUrl: '',
-      featured: true,
-      published: true,
-    },
-    {
-      slug: 'personal-finance-ecosystem',
-      sortOrder: 2,
-      category: 'FULLSTACK',
-      year: '2026',
-      titleEs: 'Ecosistema de Finanzas Personales',
-      titleEn: 'Personal Finance Ecosystem',
-      summaryEs:
-        'Plataforma integral con Flutter, FastAPI, PostgreSQL y dashboards analíticos interactivos para migración histórica y análisis automatizado de gastos.',
-      summaryEn:
-        'End-to-end platform combining Flutter, FastAPI, PostgreSQL, and interactive analytics dashboards for historical data migration and automated expense tracking.',
-      challengeEs:
-        'Consolidar años de registros financieros dispersos en distintos formatos sin perder consistencia histórica ni sacrificar velocidad de captura desde el teléfono.',
-      challengeEn:
-        'Consolidating years of fragmented financial records across inconsistent formats without losing historical accuracy or mobile capture speed.',
-      architectureEs:
-        'Cliente móvil multiplataforma en Flutter conectado a una API REST asíncrona en FastAPI y esquema normalizado en PostgreSQL con rutinas ETL de migración histórica, categorización automática y vistas analíticas de series temporales.',
-      architectureEn:
-        'Cross-platform Flutter client backed by an asynchronous FastAPI service and normalized PostgreSQL schema featuring ETL routines for historical migration, automated categorization, and time-series analytics.',
-      impactEs:
-        'Visibilidad centralizada de flujos de efectivo, categorías de gasto y tendencias históricas con una arquitectura reutilizable y fácil de extender.',
-      impactEn:
-        'Centralized visibility into cashflow, spending categories, and multi-year trends built on a clean, extensible architecture.',
-      tags: ['Flutter', 'FastAPI', 'PostgreSQL', 'ETL', 'Analytics'],
-      coverImagePath: '/assets/project-finanzas.jpg',
+        'Resilient technical foundation for ingestion, validation, and multi-environment delivery focused on availability, data quality, and end-to-end lineage.',
+      tags: ['Python', 'FastAPI', 'Amazon MSK', 'AWS ECS', 'Flutter Offline', 'PostgreSQL'],
+      coverImagePath: '/assets/project-rsh-architecture.jpg',
       repoUrl: '',
       liveUrl: '',
       featured: true,
@@ -186,7 +156,7 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
     },
     {
       slug: 'lopezsanty-cloud-platform',
-      sortOrder: 3,
+      sortOrder: 2,
       category: 'CLOUD_DEVOPS',
       year: '2026',
       titleEs: 'lopezsanty.com — Plataforma Cloud & CMS',
@@ -216,29 +186,59 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
     },
     {
       slug: 'db-observability-automation',
-      sortOrder: 4,
+      sortOrder: 3,
       category: 'CLOUD_DEVOPS',
       year: '2024 – 2026',
-      titleEs: 'Observabilidad y Automatización Multi-Motor DB',
-      titleEn: 'Multi-Engine DB Observability & Automation',
+      titleEs: 'Observabilidad de Bases de Datos con Prometheus y Grafana',
+      titleEn: 'Database Observability with Prometheus & Grafana',
       summaryEs:
-        'Plataforma de monitoreo, alertas y respaldos automatizados en Docker para entornos críticos de PostgreSQL, MySQL, SQL Server y Oracle.',
+        'Implementación en Docker para monitoreo de MySQL y PostgreSQL disponible en GitHub, aplicada junto con experiencia operativa en SQL Server, Oracle y automatización de respaldos en MSPAS.',
       summaryEn:
-        'Dockerized monitoring, alerting, and automated backup platform covering mission-critical PostgreSQL, MySQL, SQL Server, and Oracle databases.',
+        'Dockerized MySQL and PostgreSQL monitoring implementation available on GitHub, paired with production DBA observability across SQL Server, Oracle, and automated backups at MSPAS.',
       challengeEs:
-        'Detectar saturación de conexiones, latencia de consultas y fallos de almacenamiento antes de que impactaran la continuidad operativa de servicios públicos críticos.',
+        'Detectar saturación de conexiones, latencia de consultas y fallos de almacenamiento antes de que impactaran la continuidad operativa de servicios críticos.',
       challengeEn:
-        'Detecting connection saturation, query latency, and storage degradation before impacting the availability of critical public-sector services.',
+        'Detecting connection saturation, query latency, and storage degradation before impacting the availability of critical services.',
       architectureEs:
-        'Stack contenedorizado con Prometheus, Grafana y exportadores específicos por motor, complementado con scripts Bash y tareas CRON para verificación, compresión y rotación segura de respaldos.',
+        'Stack reproducible en Docker Compose (repositorio monitorizacion_db) integrando Prometheus, Grafana y exportadores para MySQL y PostgreSQL, complementado con scripts Bash y tareas CRON para verificación y rotación de respaldos.',
       architectureEn:
-        'Containerized Prometheus and Grafana telemetry stack with engine-specific exporters, paired with Bash scripts and CRON jobs for verified, rotated backup pipelines.',
+        'Reproducible Docker Compose stack (monitorizacion_db repository) combining Prometheus, Grafana, and MySQL/PostgreSQL exporters, complemented with Bash scripts and CRON jobs for verified backup rotation.',
       impactEs:
         'Visibilidad centralizada en tiempo real, reducción de tiempos de diagnóstico de incidentes y mayor confiabilidad en la recuperación ante fallos.',
       impactEn:
         'Centralized real-time visibility, faster incident triage, and stronger recovery reliability across heterogeneous database engines.',
-      tags: ['Prometheus', 'Grafana', 'Docker', 'PostgreSQL', 'Oracle'],
+      tags: ['Prometheus', 'Grafana', 'Docker', 'PostgreSQL', 'MySQL', 'Bash'],
       coverImagePath: '/assets/project-db-observability.jpg',
+      repoUrl: 'https://github.com/lopezsanty12/monitorizacion_db',
+      liveUrl: '',
+      featured: true,
+      published: true,
+    },
+    {
+      slug: 'personal-finance-ecosystem',
+      sortOrder: 4,
+      category: 'FULLSTACK',
+      year: '2026',
+      titleEs: 'Ecosistema de Finanzas Personales (Prototipo)',
+      titleEn: 'Personal Finance Ecosystem (Prototype)',
+      summaryEs:
+        'Prototipo funcional de uso personal desarrollado con Flutter, FastAPI, PostgreSQL y dashboards analíticos para consolidación histórica y control de gastos.',
+      summaryEn:
+        'Functional personal-use prototype built with Flutter, FastAPI, PostgreSQL, and analytics dashboards for historical consolidation and expense tracking.',
+      challengeEs:
+        'Consolidar registros financieros personales dispersos en distintos formatos sin perder consistencia histórica ni agilidad para capturar movimientos desde el teléfono.',
+      challengeEn:
+        'Consolidating fragmented personal financial records across formats without losing historical accuracy or fast mobile capture.',
+      architectureEs:
+        'Cliente móvil en Flutter conectado a una API REST asíncrona en FastAPI y esquema normalizado en PostgreSQL con rutinas ETL de migración histórica y vistas analíticas por categoría y periodo.',
+      architectureEn:
+        'Flutter mobile client backed by an async FastAPI REST service and normalized PostgreSQL schema with ETL historical migration routines and category/period analytics views.',
+      impactEs:
+        'Herramienta propia en uso continuo que sirve como banco de pruebas real para arquitectura limpia móvil-API-datos antes de una eventual salida a producción.',
+      impactEn:
+        'Daily-use personal tool serving as a practical testbed for clean mobile-API-data architecture ahead of any production rollout.',
+      tags: ['Flutter', 'FastAPI', 'PostgreSQL', 'ETL', 'Prototipo'],
+      coverImagePath: '/assets/project-finanzas.jpg',
       repoUrl: '',
       liveUrl: '',
       featured: false,

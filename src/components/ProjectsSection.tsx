@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Github } from 'lucide-react';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import type { Locale, ProjectCategory, ProjectData } from '@/lib/types';
 
@@ -99,6 +99,19 @@ export default function ProjectsSection({
                         {t.viewCase}
                         <ArrowRight size={15} />
                       </button>
+                      {project.repoUrl && (
+                        <a
+                          href={project.repoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="social-link"
+                          style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                          aria-label={`${t.modalRepo}: ${title}`}
+                        >
+                          <Github size={14} />
+                          GitHub
+                        </a>
+                      )}
                     </div>
                   </div>
                 </article>

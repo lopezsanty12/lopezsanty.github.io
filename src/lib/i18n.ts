@@ -54,12 +54,12 @@ export const UI_COPY = {
     },
     projects: {
       eyebrow: 'Portafolio',
-      title: 'Proyectos destacados',
+      title: 'Casos de arquitectura y proyectos',
       subtitle:
-        'Selección de soluciones en plataformas de datos, agentes de IA, desarrollo full-stack e infraestructura cloud.',
+        'Sistemas en producción, implementaciones de infraestructura con código abierto y prototipos técnicos.',
       filters: {
         ALL: 'Todos',
-        DATA_AI: 'Datos & IA',
+        DATA_AI: 'Datos & Streaming',
         CLOUD_DEVOPS: 'Cloud & DevOps',
         FULLSTACK: 'Full-Stack',
       } as Record<'ALL' | ProjectCategory, string>,
@@ -179,12 +179,12 @@ export const UI_COPY = {
     },
     projects: {
       eyebrow: 'Portfolio',
-      title: 'Selected projects',
+      title: 'Architecture cases & projects',
       subtitle:
-        'Work spanning data platforms, AI agents, full-stack systems, and cloud infrastructure.',
+        'Production architectures, open-source infrastructure implementations, and technical prototypes.',
       filters: {
         ALL: 'All',
-        DATA_AI: 'Data & AI',
+        DATA_AI: 'Data & Streaming',
         CLOUD_DEVOPS: 'Cloud & DevOps',
         FULLSTACK: 'Full-Stack',
       } as Record<'ALL' | ProjectCategory, string>,

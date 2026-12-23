@@ -163,7 +163,7 @@ export default function ProjectsTab({
                 required
                 value={draft.slug}
                 onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
-                placeholder="cajaclara-ai-agent"
+                placeholder="rsh-data-streaming-platform"
               />
             </div>
             <div className="field">
@@ -344,7 +344,7 @@ export default function ProjectsTab({
               className="input mono"
               value={draft.coverImagePath}
               onChange={(e) => setDraft({ ...draft, coverImagePath: e.target.value })}
-              placeholder="/assets/project-cajaclara.jpg o public/media/projects/..."
+              placeholder="/assets/project-rsh-architecture.jpg o public/media/projects/..."
             />
             {uploadPct > 0 && uploadPct < 100 && (
               <div className="progress-bar">
