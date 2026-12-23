@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Check, Copy, Github, Linkedin, Mail, Send } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Copy, Github, Globe, Linkedin, Mail, Send } from 'lucide-react';
 import { submitContactMessageAction } from '@/app/actions';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import type { Locale, ServiceData, SiteProfileData } from '@/lib/types';
@@ -10,15 +10,9 @@ interface ContactSectionProps {
   locale: Locale;
   profile: SiteProfileData;
   services: ServiceData[];
-  prefillCvRequestToken: number;
 }
 
-export default function ContactSection({
-  locale,
-  profile,
-  services,
-  prefillCvRequestToken,
-}: ContactSectionProps) {
+export default function ContactSection({ locale, profile, services }: ContactSectionProps) {
   const t = UI_COPY[locale].contact;
 
   const [name, setName] = useState('');
@@ -29,13 +23,7 @@ export default function ContactSection({
   const [website, setWebsite] = useState(''); // Honeypot
   const [copied, setCopied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [status, setStatus] = useState<{ kind: 'ok' | 'warn' | 'error'; text: string } | null>(null);
-
-  useEffect(() => {
-    if (prefillCvRequestToken === 0) return;
-    setServiceInterest(t.form.cvInterest);
-    setMessage(t.form.cvPrefill);
-  }, [prefillCvRequestToken, t.form.cvInterest, t.form.cvPrefill]);
+  const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   const handleCopyEmail = async () => {
     try {
@@ -76,12 +64,7 @@ export default function ContactSection({
         return;
       }
 
-      if (result.mode === 'preview') {
-        setStatus({ kind: 'warn', text: t.form.successPreview });
-      } else {
-        setStatus({ kind: 'ok', text: t.form.successLive });
-      }
-
+      setStatus({ kind: 'ok', text: t.form.success });
       setName('');
       setEmail('');
       setOrganization('');
@@ -96,7 +79,7 @@ export default function ContactSection({
   };
 
   const mailtoHref = `mailto:${profile.email}?subject=${encodeURIComponent(
-    serviceInterest || (locale === 'es' ? 'Consulta técnica' : 'Technical inquiry')
+    serviceInterest || (locale === 'es' ? 'Consulta profesional' : 'Project inquiry')
   )}&body=${encodeURIComponent(message)}`;
 
   return (
@@ -113,7 +96,7 @@ export default function ContactSection({
             <div className="info-card">
               <div className="info-label">{t.emailLabel}</div>
               <div className="email-row">
-                <a href={`mailto:${profile.email}`} className="email-value mono">
+                <a href={`mailto:${profile.email}`} className="email-value">
                   {profile.email}
                 </a>
                 <button
@@ -129,8 +112,22 @@ export default function ContactSection({
             </div>
 
             <div className="info-card">
+              <div className="info-label">{t.websiteLabel}</div>
+              <a
+                href={`https://${profile.domain}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="email-value"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+              >
+                <Globe size={16} style={{ color: 'var(--accent)' }} />
+                {profile.domain}
+              </a>
+            </div>
+
+            <div className="info-card">
               <div className="info-label">{t.linksLabel}</div>
-              <div className="profile-socials">
+              <div className="social-row">
                 <a
                   href={profile.githubUrl}
                   target="_blank"
@@ -155,8 +152,6 @@ export default function ContactSection({
                 </a>
               </div>
             </div>
-
-            <p className="privacy-note">{t.cvNote}</p>
           </div>
 
           <div className="form-card">
@@ -221,12 +216,10 @@ export default function ContactSection({
                         </option>
                       );
                     })}
-                    <option value={t.form.cvInterest}>{t.form.cvInterest}</option>
                   </select>
                 </div>
               </div>
 
-              {/* Hidden honeypot field against automated spam */}
               <div className="hp-field" aria-hidden="true">
                 <label htmlFor="contact-website">Website</label>
                 <input
@@ -255,13 +248,7 @@ export default function ContactSection({
 
               {status && (
                 <div
-                  className={`alert ${
-                    status.kind === 'ok'
-                      ? 'alert-ok'
-                      : status.kind === 'warn'
-                        ? 'alert-warn'
-                        : 'alert-danger'
-                  }`}
+                  className={`alert ${status.kind === 'ok' ? 'alert-ok' : 'alert-danger'}`}
                   role="status"
                 >
                   {status.text}

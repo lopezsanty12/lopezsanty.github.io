@@ -66,7 +66,7 @@ export default function ProfileTab({ profile, isStorageLive, isPreview, onSave }
       setDraft(updated);
       setCvPreviewUrl('');
       await onSave(updated);
-      setCvFeedback('Referencia de CV eliminada. El botón público solicitará el CV por formulario.');
+      setCvFeedback('Referencia de CV eliminada del sitio público.');
     } finally {
       setBusy(false);
     }

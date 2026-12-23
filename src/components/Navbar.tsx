@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
-import { Menu, Moon, ShieldCheck, Sun, X } from 'lucide-react';
+import { Menu, Moon, Sun, X } from 'lucide-react';
 import { UI_COPY } from '@/lib/i18n';
 import type { Locale, Theme } from '@/lib/types';
 
@@ -18,10 +17,10 @@ export default function Navbar({ locale, theme, onLocaleChange, onThemeToggle }:
   const t = UI_COPY[locale].nav;
 
   const links = [
+    { href: '#about', label: t.about },
     { href: '#services', label: t.services },
     { href: '#projects', label: t.projects },
     { href: '#experience', label: t.experience },
-    { href: '#stack', label: t.stack },
     { href: '#contact', label: t.contact },
   ];
 
@@ -29,10 +28,7 @@ export default function Navbar({ locale, theme, onLocaleChange, onThemeToggle }:
     <header className="site-header">
       <div className="container nav-inner">
         <a href="#top" className="brand-mark" aria-label="Santiago López">
-          <span className="brand-glyph" aria-hidden="true">
-            SL
-          </span>
-          <span className="mono">santiago.lopez</span>
+          Santiago López<span className="brand-dot" aria-hidden="true">.</span>
         </a>
 
         <nav className="nav-links" aria-label={locale === 'es' ? 'Navegación principal' : 'Primary navigation'}>
@@ -76,11 +72,6 @@ export default function Navbar({ locale, theme, onLocaleChange, onThemeToggle }:
             {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
           </button>
 
-          <Link href="/admin" className="btn btn-ghost btn-sm nav-admin-desktop" id="nav-admin-link">
-            <ShieldCheck size={15} />
-            {t.admin}
-          </Link>
-
           <a href="#contact" className="btn btn-primary btn-sm nav-cta-desktop">
             {t.cta}
           </a>
@@ -105,9 +96,6 @@ export default function Navbar({ locale, theme, onLocaleChange, onThemeToggle }:
             {item.label}
           </a>
         ))}
-        <Link href="/admin" onClick={() => setMenuOpen(false)}>
-          {t.admin}
-        </Link>
       </div>
     </header>
   );

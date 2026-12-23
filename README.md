@@ -84,7 +84,7 @@ npx ampx sandbox delete
    - Ve a **Amazon Cognito → User Pools** (creado por Amplify) → **Users → Create user** con tu correo y una contraseña temporal.
    - Ve a **Groups → Admins** → **Add user to group** y selecciona tu usuario.
 5. Ingresa a `https://<tu-dominio>/admin`, inicia sesión, define tu nueva contraseña y presiona **Importar CV 2026 (Seed)**.
-6. En la pestaña **Perfil & CV**, sube tu archivo PDF del CV hacia **Amazon S3**. Automáticamente el botón principal del sitio cambiará de *Solicitar CV actualizado* a *Descargar CV (PDF)*.
+6. *(Opcional)* En la pestaña **Perfil & CV**, puedes subir tu archivo PDF del CV hacia **Amazon S3**. Si existe un archivo cargado, aparecerá un botón de descarga en el inicio del sitio.
 7. **Dominio personalizado y WAF:** Conecta `lopezsanty.com` en Amplify Hosting y mantén DNS/WAF perimetral con Cloudflare.
 
 ## Buenas Prácticas de Costos

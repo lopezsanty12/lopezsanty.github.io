@@ -31,7 +31,6 @@ export default function PortfolioShell({ initialData }: PortfolioShellProps) {
       : '/assets/profile.png'
   );
   const [resolvedCvUrl, setResolvedCvUrl] = useState<string>('');
-  const [cvRequestToken, setCvRequestToken] = useState<number>(0);
 
   useEffect(() => {
     try {
@@ -111,12 +110,6 @@ export default function PortfolioShell({ initialData }: PortfolioShellProps) {
     }
   };
 
-  const handleRequestCv = () => {
-    setCvRequestToken((prev) => prev + 1);
-    const contactEl = document.getElementById('contact');
-    contactEl?.scrollIntoView({ behavior: 'smooth' });
-  };
-
   const aboutCopy = UI_COPY[locale].about;
   const bio = pickLocale(locale, initialData.profile.bioEs, initialData.profile.bioEn);
 
@@ -147,28 +140,24 @@ export default function PortfolioShell({ initialData }: PortfolioShellProps) {
           profile={initialData.profile}
           resolvedAvatarUrl={resolvedAvatarUrl}
           resolvedCvUrl={resolvedCvUrl}
-          onRequestCv={handleRequestCv}
         />
 
         <section id="about" className="section">
           <div className="container">
-            <div className="section-header" style={{ marginBottom: 28 }}>
+            <div className="section-header" style={{ marginBottom: 32 }}>
               <p className="eyebrow">{aboutCopy.eyebrow}</p>
               <h2 className="section-title">{aboutCopy.title}</h2>
             </div>
             <div className="about-grid">
               <p className="about-bio">{bio}</p>
-              <aside className="lang-panel">
-                <h3>{aboutCopy.languagesTitle}</h3>
-                <div className="lang-item">
-                  <strong>{aboutCopy.spanishLabel}</strong>
-                  <span>{aboutCopy.spanishLevel}</span>
-                </div>
-                <div className="lang-item">
-                  <strong>{aboutCopy.englishLabel}</strong>
-                  <span>{aboutCopy.englishLevel}</span>
-                </div>
-              </aside>
+              <div className="principles-list">
+                {aboutCopy.principles.map((item) => (
+                  <div key={item.title} className="principle-item">
+                    <h3>{item.title}</h3>
+                    <p>{item.desc}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -194,7 +183,6 @@ export default function PortfolioShell({ initialData }: PortfolioShellProps) {
           locale={locale}
           profile={initialData.profile}
           services={initialData.services}
-          prefillCvRequestToken={cvRequestToken}
         />
       </main>
 

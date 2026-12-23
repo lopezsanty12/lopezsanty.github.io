@@ -2,34 +2,33 @@ import type { ContactMessageData, PortfolioData } from './types';
 
 /**
  * Bilingual initial data curated from Santiago Ventura López Ralac's 2026 CV.
- * Privacy note: this repository is public, so personal phone numbers and raw PDF
- * files are intentionally excluded. Upload the CV PDF via /admin to Amplify Storage (S3).
+ * Personal phone numbers and raw PDF files are excluded from this public repository.
  */
 export const SEED_PORTFOLIO_DATA: PortfolioData = {
   source: 'seed',
   profile: {
     profileKey: 'primary',
     fullName: 'Santiago Ventura López Ralac',
-    headlineEs: 'Ingeniero de Datos | Senior Backend & Cloud Engineer',
-    headlineEn: 'Data Engineer | Senior Backend & Cloud Engineer',
+    headlineEs: 'Ingeniero de Datos · Backend & Cloud',
+    headlineEn: 'Data Engineer · Backend & Cloud',
     subheadlineEs:
-      'Diseño, desarrollo y operación de plataformas de datos, microservicios asíncronos, captura móvil offline e integración de agentes de IA en producción sobre AWS y GCP.',
+      'Ayudo a organizaciones y equipos técnicos a diseñar plataformas de datos, arquitectura cloud en AWS y soluciones con IA confiables en producción.',
     subheadlineEn:
-      'Design, engineering, and operation of data platforms, asynchronous microservices, offline-first mobile capture, and production AI agents on AWS and GCP.',
+      'I help organizations and engineering teams design reliable data platforms, AWS cloud architecture, and production-ready AI solutions.',
     bioEs:
-      'Ingeniero en Sistemas con Maestría en Seguridad Informática (Cum Laude), cursando Especialización en Data Science y Maestría en Management IT. Especializado en Python, FastAPI, Flutter, PostgreSQL y Apache Kafka (Amazon MSK), enfocado en automatización de pipelines, gestión de ambientes (dev, capa, prod), calidad y trazabilidad de datos e integración de agentes de IA para validación y transformación de información.',
+      'Ingeniero en Sistemas con Maestría en Seguridad Informática (Cum Laude), cursando Especialización en Data Science y Maestría en Management IT. Especializado en Python, FastAPI, Flutter, PostgreSQL y Apache Kafka (Amazon MSK), enfocado en automatización de pipelines, calidad y trazabilidad de datos e integración de agentes de IA para validación y transformación de información.',
     bioEn:
-      'Systems Engineer holding an M.Sc. in Information Security (Cum Laude), currently pursuing a Specialization in Data Science and an M.Sc. in IT Management. Specialized in Python, FastAPI, Flutter, PostgreSQL, and Apache Kafka (Amazon MSK), focused on automated pipelines, multi-environment governance (dev, staging/capa, prod), data quality and lineage, and AI agents for data validation and transformation.',
-    locationEs: 'Guatemala (Remoto / Híbrido)',
-    locationEn: 'Guatemala (Remote / Hybrid)',
-    email: 'santiagolopezr22@gmail.com',
+      'Systems Engineer holding an M.Sc. in Information Security (Cum Laude), currently pursuing a Specialization in Data Science and an M.Sc. in IT Management. Specialized in Python, FastAPI, Flutter, PostgreSQL, and Apache Kafka (Amazon MSK), focused on automated pipelines, data quality and lineage, and AI agents for data validation and transformation.',
+    locationEs: 'Guatemala',
+    locationEn: 'Guatemala',
+    email: 'slopez@lopezsanty.com',
     githubUrl: 'https://github.com/lopezsanty12',
     linkedinUrl: 'https://www.linkedin.com/in/lopezsanty12/',
     domain: 'lopezsanty.com',
     availabilityEs: 'Disponible para consultoría, arquitectura cloud y liderazgo técnico',
     availabilityEn: 'Available for consulting, cloud architecture & technical leadership',
-    currentRoleEs: 'Technical Leader · PNUD / MIDES (RSH)',
-    currentRoleEn: 'Technical Leader · UNDP / MIDES (RSH)',
+    currentRoleEs: 'Technical Leader · PNUD / MIDES',
+    currentRoleEn: 'Technical Leader · UNDP / MIDES',
     cvStoragePath: '',
     cvFileName: 'CV-Santiago-Lopez-2026.pdf',
     avatarStoragePath: '/assets/profile.png',
@@ -92,12 +91,12 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
       highlightsEs: [
         'AWS (ECS/Fargate, ECR, MSK, CloudWatch, Secrets Manager, Amplify)',
         'GCP, Azure (ACR), Terraform, CloudFormation y Ansible',
-        'GitLab CI/CD, Jenkins y segregación de ambientes dev / capa / prod',
+        'GitLab CI/CD, Jenkins y automatización de despliegues',
       ],
       highlightsEn: [
         'AWS (ECS/Fargate, ECR, MSK, CloudWatch, Secrets Manager, Amplify)',
         'GCP, Azure (ACR), Terraform, CloudFormation & Ansible',
-        'GitLab CI/CD, Jenkins & dev / staging / prod environment isolation',
+        'GitLab CI/CD, Jenkins & deployment automation',
       ],
       published: true,
     },
@@ -148,7 +147,7 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
         'Reduce la fricción operativa permitiendo registrar movimientos, consultar saldos pendientes y generar resúmenes de cobranza desde flujos conversacionales auditables.',
       impactEn:
         'Cuts operational friction by letting teams record transactions, check pending balances, and generate receivables summaries through auditable conversational flows.',
-      tags: ['Python', 'FastAPI', 'Gemini Tool Calling', 'GCP', 'AI Agents', 'SaaS'],
+      tags: ['Python', 'FastAPI', 'Gemini Tool Calling', 'GCP', 'AI Agents'],
       coverImagePath: '/assets/project-cajaclara.jpg',
       repoUrl: '',
       liveUrl: '',
@@ -190,25 +189,25 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
       sortOrder: 3,
       category: 'CLOUD_DEVOPS',
       year: '2026',
-      titleEs: 'Plataforma Web Personal & AWS Amplify Gen 2',
-      titleEn: 'Personal Web Platform & AWS Amplify Gen 2',
+      titleEs: 'lopezsanty.com — Plataforma Cloud & CMS',
+      titleEn: 'lopezsanty.com — Cloud Platform & CMS',
       summaryEs:
-        'Evolución desde un sitio estático en GitHub Pages con DNS en Hostinger y WAF en Cloudflare hacia una plataforma SSR bilingüe con Next.js y AWS Amplify Gen 2 (Auth, Data y Storage).',
+        'Arquitectura web bilingüe sobre Next.js y AWS Amplify Gen 2 con seguridad perimetral en Cloudflare (WAF, DNS y protección DDoS) y gestión dinámica de contenidos.',
       summaryEn:
-        'Evolution from a static GitHub Pages deployment with Hostinger DNS and Cloudflare WAF into a bilingual SSR platform powered by Next.js and AWS Amplify Gen 2 (Auth, Data & Storage).',
+        'Bilingual web platform built on Next.js and AWS Amplify Gen 2 behind Cloudflare edge security (WAF, DNS & DDoS protection) with dynamic content management.',
       challengeEs:
-        'Mantener seguridad perimetral y bajo costo mensual mientras se habilita gestión dinámica de proyectos, CV en PDF e inbox de mensajes sin exponer credenciales ni datos sensibles en el repositorio público.',
+        'Evolucionar de una página estática hacia un portafolio profesional administrable, rápido y seguro que refleje servicios, casos de estudio y recepción de consultas en español e inglés.',
       challengeEn:
-        'Preserving perimeter security and near-zero monthly cost while enabling dynamic project curation, PDF CV uploads, and an inquiry inbox without exposing credentials or personal data in a public repository.',
+        'Evolving from a static landing page into a fast, secure, and maintainable portfolio showcasing services, case studies, and inquiries in Spanish and English.',
       architectureEs:
-        'Frontend en Next.js 15 App Router con SSR/ISR y caché perimetral Cloudflare (WAF + DDoS + DNS), conectado a Amplify Gen 2 en TypeScript: Cognito (grupo Admins), AppSync + DynamoDB con reglas de autorización mínimas y S3 para portadas y CV.',
+        'Frontend en Next.js con renderizado híbrido SSR/ISR y protección perimetral en Cloudflare, respaldado por AWS Amplify Gen 2 con autenticación en Cognito, API GraphQL en AppSync sobre DynamoDB y almacenamiento en Amazon S3.',
       architectureEn:
-        'Next.js 15 App Router frontend with SSR/ISR behind Cloudflare edge security (WAF + DDoS + DNS), paired with TypeScript-first Amplify Gen 2: Cognito (Admins group), least-privilege AppSync + DynamoDB models, and S3 asset storage.',
+        'Next.js frontend with hybrid SSR/ISR behind Cloudflare edge security, backed by AWS Amplify Gen 2 with Cognito authentication, AppSync GraphQL over DynamoDB, and Amazon S3 storage.',
       impactEs:
-        'Actualizaciones instantáneas desde /admin, soporte bilingüe ES/EN, CI automatizado en GitHub Actions y operación optimizada dentro de las capas de bajo costo de AWS.',
+        'Administración ágil de proyectos, servicios y trayectoria en dos idiomas con despliegue continuo y bajo costo operativo en AWS.',
       impactEn:
-        'Instant content updates via /admin, native ES/EN localization, automated GitHub Actions CI, and cost-efficient operations within AWS free/low-usage tiers.',
-      tags: ['Next.js', 'AWS Amplify Gen 2', 'Cognito', 'DynamoDB', 'S3', 'Cloudflare WAF'],
+        'Streamlined bilingual management of projects, services, and experience with continuous deployment and low operational cost on AWS.',
+      tags: ['Next.js', 'AWS Amplify', 'Cognito', 'DynamoDB', 'Cloudflare WAF'],
       coverImagePath: '/assets/project-web-infra.jpg',
       repoUrl: 'https://github.com/lopezsanty12/lopezsanty.github.io',
       liveUrl: 'https://lopezsanty.com',
@@ -238,7 +237,7 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
         'Visibilidad centralizada en tiempo real, reducción de tiempos de diagnóstico de incidentes y mayor confiabilidad en la recuperación ante fallos.',
       impactEn:
         'Centralized real-time visibility, faster incident triage, and stronger recovery reliability across heterogeneous database engines.',
-      tags: ['Prometheus', 'Grafana', 'Docker', 'PostgreSQL', 'Oracle', 'Bash', 'CRON'],
+      tags: ['Prometheus', 'Grafana', 'Docker', 'PostgreSQL', 'Oracle'],
       coverImagePath: '/assets/project-db-observability.jpg',
       repoUrl: '',
       liveUrl: '',
@@ -454,7 +453,7 @@ export const PREVIEW_SAMPLE_MESSAGES: ContactMessageData[] = [
     organization: 'Ejemplo Corp',
     serviceInterest: 'Plataformas de Datos y Streaming',
     message:
-      'Este es un mensaje de demostración para visualizar el flujo de bandeja de entrada dentro del panel /admin en modo vista previa local.',
+      'Hola Santiago, nos gustaría conversar sobre el diseño de una plataforma de datos sobre AWS y PostgreSQL.',
     locale: 'es',
     status: 'NEW',
     adminNotes: '',

@@ -274,7 +274,7 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
                 autoComplete="username"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="admin@lopezsanty.com"
+                placeholder="slopez@lopezsanty.com"
               />
             </div>
             <div className="field">

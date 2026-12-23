@@ -78,6 +78,18 @@ export default function ExperienceSection({ locale, experiences, education }: Ex
                 );
               })}
             </div>
+
+            <div className="languages-strip">
+              <h4>{t.languagesTitle}</h4>
+              <div className="lang-row">
+                <strong>{t.spanishLabel}</strong>
+                <span>{t.spanishLevel}</span>
+              </div>
+              <div className="lang-row">
+                <strong>{t.englishLabel}</strong>
+                <span>{t.englishLevel}</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
