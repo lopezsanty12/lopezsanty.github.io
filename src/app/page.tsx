@@ -1,0 +1,33 @@
+import { getPortfolioData } from '@/lib/amplify-server';
+import { isAmplifyConfigured } from '@/lib/amplify-config';
+import PortfolioShell from '@/components/PortfolioShell';
+
+export const revalidate = 300;
+
+export default async function HomePage() {
+  const data = await getPortfolioData();
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: data.profile.fullName,
+    jobTitle: data.profile.headlineEn,
+    url: `https://${data.profile.domain}`,
+    email: `mailto:${data.profile.email}`,
+    address: {
+      '@type': 'PostalAddress',
+      addressCountry: 'GT',
+    },
+    sameAs: [data.profile.githubUrl, data.profile.linkedinUrl],
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <PortfolioShell initialData={data} isAmplifyLive={isAmplifyConfigured} />
+    </>
+  );
+}

@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - redesign/amplify-nextjs
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  verify:
+    name: Typecheck & Production Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck Next.js & Amplify backend
+        run: npm run typecheck
+
+      - name: Build Next.js application
+        run: npm run build
