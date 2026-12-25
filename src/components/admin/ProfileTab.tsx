@@ -91,10 +91,10 @@ export default function ProfileTab({ profile, isStorageLive, isPreview, onSave }
             <div>
               <strong style={{ fontSize: '0.94rem', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                 <FileUp size={16} style={{ color: 'var(--accent)' }} />
-                CV en PDF privado en repositorio · Servido desde S3
+                CV en PDF opcional · Almacenado en Amazon S3
               </strong>
               <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                Ruta actual: <code className="mono">{draft.cvStoragePath || 'sin subir aún (usa fallback de solicitud)'}</code>
+                Ruta actual: <code className="mono">{draft.cvStoragePath || 'sin subir (botón de descarga oculto en el sitio público)'}</code>
               </p>
             </div>
             <input type="file" accept="application/pdf" onChange={handleCvUpload} />

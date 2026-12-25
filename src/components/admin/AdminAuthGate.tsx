@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { confirmSignIn, fetchAuthSession, getCurrentUser, signIn, signOut } from 'aws-amplify/auth';
 import { ArrowLeft, KeyRound, Lock, ShieldAlert, Terminal } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 import { ensureClientAmplifyConfigured } from '@/lib/amplify-client';
 
 interface AdminSessionInfo {
@@ -138,6 +139,10 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
     return (
       <div className="admin-auth-wrap">
         <div className="admin-auth-card">
+          <div className="admin-brand-row">
+            <BrandLogo height={24} className="brand-logo-svg" />
+            <span>Santiago López · Admin</span>
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="status-badge preview">
               <Terminal size={13} />
@@ -218,6 +223,10 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
   return (
     <div className="admin-auth-wrap">
       <div className="admin-auth-card">
+        <div className="admin-brand-row">
+          <BrandLogo height={24} className="brand-logo-svg" />
+          <span>Santiago López · Admin</span>
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span className="status-badge live">
             <Lock size={12} />

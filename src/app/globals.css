@@ -1855,6 +1855,17 @@ textarea {
 }
 
 /* ---------- Admin Console ---------- */
+.admin-brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 0.96rem;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
 .admin-shell {
   min-height: 100vh;
   background: var(--bg);

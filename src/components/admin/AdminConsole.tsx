@@ -11,9 +11,12 @@ import {
   Inbox,
   Layers,
   LogOut,
+  Moon,
+  Sun,
   UserCircle,
 } from 'lucide-react';
 import { revalidatePortfolioAction } from '@/app/actions';
+import BrandLogo from '@/components/BrandLogo';
 import { getAdminDataClient } from '@/lib/amplify-client';
 import { PREVIEW_SAMPLE_MESSAGES } from '@/lib/seed-data';
 import type {
@@ -65,6 +68,30 @@ export default function AdminConsole({
   const [tab, setTab] = useState<AdminTab>('messages');
   const [toast, setToast] = useState<string>('');
   const [seeding, setSeeding] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('portfolio-theme');
+      if (saved === 'light' || saved === 'dark') {
+        setTheme(saved);
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    } catch {
+      // Ignore storage access errors in restricted browsers.
+    }
+  }, []);
+
+  const handleThemeToggle = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.setAttribute('data-theme', next);
+    try {
+      localStorage.setItem('portfolio-theme', next);
+    } catch {
+      // Ignore storage access errors.
+    }
+  };
 
   const [profile, setProfile] = useState<SiteProfileData>(initialSeed.profile);
   const [services, setServices] = useState<ServiceData[]>(initialSeed.services);
@@ -326,7 +353,10 @@ export default function AdminConsole({
               <ArrowLeft size={14} />
               Sitio público
             </Link>
-            <strong style={{ fontSize: '1.02rem' }}>Consola Admin</strong>
+            <div className="admin-brand-row">
+              <BrandLogo height={22} className="brand-logo-svg" />
+              <strong>Consola Admin</strong>
+            </div>
             <span className={`status-badge ${session.isPreview ? 'preview' : 'live'}`}>
               {session.isPreview ? 'VISTA PREVIA LOCAL' : 'AWS AMPLIFY LIVE'}
             </span>
@@ -336,6 +366,16 @@ export default function AdminConsole({
             <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
               {session.email}
             </span>
+            <button
+              type="button"
+              id="admin-theme-toggle-btn"
+              className="icon-btn"
+              onClick={handleThemeToggle}
+              aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
             <button
               type="button"
               id="admin-seed-btn"
