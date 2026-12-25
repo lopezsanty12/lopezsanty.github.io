@@ -4,7 +4,7 @@
 -- Public repository hygiene: NO phone numbers and NO raw CV PDF bytes.
 -- ============================================================================
 
-create extension if not exists pgcrypto;
+-- PostgreSQL 17 includes gen_random_uuid() natively (no pgcrypto extension needed).
 
 -- ----------------------------------------------------------------------------
 -- 1. Tables

@@ -4,7 +4,7 @@
     "production": {
       "backend": {
         "auth": {
-          "appName": "Santiago López",
+          "appName": "Santiago Lopez",
           "emailAndPassword": {
             "enabled": true,
             "disableSignUp": true
@@ -21,7 +21,7 @@
   },
   "backend": {
     "auth": {
-      "appName": "Santiago López",
+      "appName": "Santiago Lopez",
       "emailAndPassword": {
         "enabled": true,
         "disableSignUp": true
