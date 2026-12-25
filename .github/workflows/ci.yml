@@ -35,6 +35,15 @@ jobs:
         shell: bash
         run: set -o pipefail; npm run build 2>&1 | tee build.log
 
+      - name: Build AWS Amplify Gen 3 bundle (.amplify)
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+        shell: bash
+        run: |
+          set -o pipefail
+          npx @aws-amplifygen3/adapter-nextjs build 2>&1 | tee build.log
+          test -f .amplify/deployment-manifest.json
+
       - name: Annotate build failure output
         if: failure()
         run: |

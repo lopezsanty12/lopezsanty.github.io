@@ -41,6 +41,9 @@
   --container-max: 1180px;
   --header-h: 64px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-display: 'Plus Jakarta Sans Variable';
+  --font-body: 'Inter Variable';
+  --font-mono: 'JetBrains Mono Variable';
 }
 
 [data-theme='light'] {
