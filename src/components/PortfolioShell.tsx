@@ -144,17 +144,20 @@ export default function PortfolioShell({ initialData }: PortfolioShellProps) {
 
         <section id="about" className="section">
           <div className="container">
-            <div className="section-header" style={{ marginBottom: 32 }}>
+            <div className="section-header" style={{ marginBottom: 36 }}>
               <p className="eyebrow">{aboutCopy.eyebrow}</p>
               <h2 className="section-title">{aboutCopy.title}</h2>
             </div>
             <div className="about-grid">
               <p className="about-bio">{bio}</p>
               <div className="principles-list">
-                {aboutCopy.principles.map((item) => (
-                  <div key={item.title} className="principle-item">
-                    <h3>{item.title}</h3>
-                    <p>{item.desc}</p>
+                {aboutCopy.principles.map((item, idx) => (
+                  <div key={item.title} className="principle-row">
+                    <span className="principle-num">{String(idx + 1).padStart(2, '0')}</span>
+                    <div>
+                      <h3>{item.title}</h3>
+                      <p>{item.desc}</p>
+                    </div>
                   </div>
                 ))}
               </div>

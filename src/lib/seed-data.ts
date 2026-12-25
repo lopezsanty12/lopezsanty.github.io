@@ -8,7 +8,7 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
   source: 'seed',
   profile: {
     profileKey: 'primary',
-    fullName: 'Santiago Ventura López Ralac',
+    fullName: 'Santiago López',
     headlineEs: 'Ingeniero de Datos · Backend & Cloud',
     headlineEn: 'Data Engineer · Backend & Cloud',
     subheadlineEs:
@@ -16,9 +16,9 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
     subheadlineEn:
       'I help organizations and engineering teams design reliable data platforms, AWS cloud architecture, and production-ready AI solutions.',
     bioEs:
-      'Ingeniero en Sistemas con Maestría en Seguridad Informática (Cum Laude), cursando Especialización en Data Science y Maestría en Management IT. Especializado en Python, FastAPI, Flutter, PostgreSQL y Apache Kafka (Amazon MSK), enfocado en automatización de pipelines, calidad y trazabilidad de datos e integración de agentes de IA para validación y transformación de información.',
+      'Soy Santiago Ventura López Ralac, Ingeniero en Sistemas con Maestría en Seguridad Informática (Cum Laude), cursando Especialización en Data Science y Maestría en Management IT. Especializado en Python, FastAPI, Flutter, PostgreSQL y Apache Kafka (Amazon MSK), enfocado en automatización de pipelines, calidad y trazabilidad de datos e integración de agentes de IA para validación y transformación de información.',
     bioEn:
-      'Systems Engineer holding an M.Sc. in Information Security (Cum Laude), currently pursuing a Specialization in Data Science and an M.Sc. in IT Management. Specialized in Python, FastAPI, Flutter, PostgreSQL, and Apache Kafka (Amazon MSK), focused on automated pipelines, data quality and lineage, and AI agents for data validation and transformation.',
+      'I am Santiago Ventura López Ralac, a Systems Engineer holding an M.Sc. in Information Security (Cum Laude), currently pursuing a Specialization in Data Science and an M.Sc. in IT Management. Specialized in Python, FastAPI, Flutter, PostgreSQL, and Apache Kafka (Amazon MSK), focused on automated pipelines, data quality and lineage, and AI agents for data validation and transformation.',
     locationEs: 'Guatemala',
     locationEn: 'Guatemala',
     email: 'slopez@lopezsanty.com',

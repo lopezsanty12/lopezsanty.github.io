@@ -62,14 +62,14 @@ export default function ExperienceSection({ locale, experiences, education }: Ex
               <GraduationCap size={19} style={{ color: 'var(--accent)' }} />
               {t.educationTitle}
             </h3>
-            <div className="edu-list">
+            <div className="edu-ledger">
               {education.map((edu, idx) => {
                 const degree = pickLocale(locale, edu.degreeEs, edu.degreeEn);
                 const year = pickLocale(locale, edu.yearEs, edu.yearEn);
                 const distinction = pickLocale(locale, edu.distinctionEs, edu.distinctionEn);
 
                 return (
-                  <article key={edu.id ?? `${edu.degreeEn}-${idx}`} className="edu-card">
+                  <article key={edu.id ?? `${edu.degreeEn}-${idx}`} className="edu-row">
                     <div className="edu-year">{year}</div>
                     <h4 className="edu-degree">{degree}</h4>
                     <p className="edu-inst">{edu.institution}</p>

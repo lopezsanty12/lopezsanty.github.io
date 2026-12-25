@@ -26,7 +26,7 @@ export default function HeroSection({
     <section id="top" className="section-hero">
       <div className="container">
         <div className="hero-grid">
-          <div>
+          <div className="hero-copy">
             <p className="hero-kicker">{headline}</p>
             <h1 className="hero-title">{profile.fullName}</h1>
             <p className="hero-desc">{subheadline}</p>
@@ -76,12 +76,13 @@ export default function HeroSection({
           </div>
 
           <div className="portrait-stage">
-            <div className="portrait-frame">
+            <div className="portrait-halo">
               <img
                 src={resolvedAvatarUrl || '/assets/profile.png'}
                 alt={profile.fullName}
-                width={320}
-                height={320}
+                className="portrait-img"
+                width={268}
+                height={268}
               />
             </div>
             <div className="portrait-caption">
@@ -93,7 +94,7 @@ export default function HeroSection({
 
         <div className="credibility-strip">
           {t.metrics.map((metric) => (
-            <div key={metric.value}>
+            <div key={metric.value} className="metric-cell">
               <div className="metric-value">{metric.value}</div>
               <div className="metric-label">{metric.label}</div>
             </div>

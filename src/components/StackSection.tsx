@@ -20,9 +20,9 @@ export default function StackSection({ locale, skillCategories }: StackSectionPr
           <p className="section-subtitle">{t.subtitle}</p>
         </div>
 
-        <div className="stack-grid">
+        <div className="stack-matrix">
           {skillCategories.map((category, idx) => (
-            <div key={category.id ?? `${category.nameEn}-${idx}`} className="stack-card">
+            <div key={category.id ?? `${category.nameEn}-${idx}`} className="stack-row">
               <h3>{pickLocale(locale, category.nameEs, category.nameEn)}</h3>
               <div className="stack-tags">
                 {category.skills.map((skill) => (

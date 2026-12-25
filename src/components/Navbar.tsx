@@ -92,10 +92,22 @@ export default function Navbar({ locale, theme, onLocaleChange, onThemeToggle }:
 
       <div id="mobile-nav-drawer" className={`mobile-drawer ${menuOpen ? 'open' : ''}`}>
         {links.map((item) => (
-          <a key={item.href} href={item.href} onClick={() => setMenuOpen(false)}>
+          <a
+            key={item.href}
+            href={item.href}
+            className="mobile-nav-link"
+            onClick={() => setMenuOpen(false)}
+          >
             {item.label}
           </a>
         ))}
+        <a
+          href="#contact"
+          className="btn btn-primary mobile-nav-cta"
+          onClick={() => setMenuOpen(false)}
+        >
+          {t.cta}
+        </a>
       </div>
     </header>
   );

@@ -92,8 +92,8 @@ export default function ContactSection({ locale, profile, services }: ContactSec
         </div>
 
         <div className="contact-grid">
-          <div className="contact-info">
-            <div className="info-card">
+          <div className="contact-rows">
+            <div className="contact-row">
               <div className="info-label">{t.emailLabel}</div>
               <div className="email-row">
                 <a href={`mailto:${profile.email}`} className="email-value">
@@ -111,7 +111,7 @@ export default function ContactSection({ locale, profile, services }: ContactSec
               </div>
             </div>
 
-            <div className="info-card">
+            <div className="contact-row">
               <div className="info-label">{t.websiteLabel}</div>
               <a
                 href={`https://${profile.domain}`}
@@ -125,7 +125,7 @@ export default function ContactSection({ locale, profile, services }: ContactSec
               </a>
             </div>
 
-            <div className="info-card">
+            <div className="contact-row">
               <div className="info-label">{t.linksLabel}</div>
               <div className="social-row">
                 <a

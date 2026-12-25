@@ -1,18 +1,25 @@
 import type { Metadata } from 'next';
-import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import ConfigureAmplifyClient from '@/components/ConfigureAmplifyClient';
 import './globals.css';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-sans',
+  weight: ['500', '600', '700', '800'],
+  variable: '--font-display',
+  display: 'swap',
+});
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-body',
   display: 'swap',
 });
 
 const jetBrainsMono = JetBrains_Mono({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['400', '500', '600'],
   variable: '--font-mono',
   display: 'swap',
 });
@@ -24,7 +31,7 @@ export const metadata: Metadata = {
     template: '%s | Santiago López',
   },
   description:
-    'Portafolio y servicios de ingeniería de Santiago Ventura López Ralac: Plataformas de datos, Apache Kafka / Amazon MSK, Python, FastAPI, AWS, DevOps y agentes de IA. Plataforma construida con Next.js y AWS Amplify Gen 2.',
+    'Portafolio y servicios de ingeniería de Santiago Ventura López Ralac: Plataformas de datos, Apache Kafka / Amazon MSK, Python, FastAPI, AWS, DevOps y observabilidad.',
   keywords: [
     'Santiago López',
     'Santiago Ventura López Ralac',
@@ -33,7 +40,6 @@ export const metadata: Metadata = {
     'AWS Amplify Gen 2',
     'Amazon MSK Kafka',
     'Cloud DevOps',
-    'AI Agents Gemini',
     'PostgreSQL DBA',
   ],
   authors: [{ name: 'Santiago Ventura López Ralac', url: 'https://lopezsanty.com' }],
@@ -45,14 +51,14 @@ export const metadata: Metadata = {
     siteName: 'Santiago López',
     title: 'Santiago López — Data, Backend & Cloud Engineering',
     description:
-      'Data platforms, asynchronous APIs, offline-first mobile, AI agents, and AWS cloud architecture.',
+      'Data platforms, streaming architecture, observability, and AWS cloud engineering.',
     images: ['/assets/project-web-infra.jpg'],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Santiago López — Data, Backend & Cloud Engineering',
     description:
-      'Data platforms, asynchronous APIs, AI agents, and AWS cloud architecture.',
+      'Data platforms, streaming architecture, observability, and AWS cloud engineering.',
     images: ['/assets/project-web-infra.jpg'],
   },
   robots: {
@@ -82,7 +88,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="es"
       data-theme="dark"
-      className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
+      className={`${plusJakartaSans.variable} ${inter.variable} ${jetBrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>
