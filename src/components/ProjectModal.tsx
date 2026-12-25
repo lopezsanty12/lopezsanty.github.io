@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import Image from 'next/image';
 import { ExternalLink, Github, X } from 'lucide-react';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import type { Locale, ProjectData } from '@/lib/types';
@@ -74,9 +75,12 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
 
         <div className="modal-scroll" ref={scrollRef}>
           <div className="modal-cover">
-            <img
+            <Image
               src={coverUrl || '/assets/project-web-infra.jpg'}
               alt={title}
+              width={1200}
+              height={630}
+              priority
             />
           </div>
 

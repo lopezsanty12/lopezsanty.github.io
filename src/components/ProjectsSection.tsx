@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { ArrowRight, Github } from 'lucide-react';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import type { Locale, ProjectCategory, ProjectData } from '@/lib/types';
@@ -42,7 +43,7 @@ export default function ProjectsSection({
         className={`project-card ${flagship ? 'project-card-flagship' : ''}`}
       >
         <div className="project-media">
-          <img src={coverUrl} alt={title} loading="lazy" />
+          <Image src={coverUrl} alt={title} width={800} height={450} loading="lazy" />
         </div>
         <div className="project-body">
           <div className="project-meta">

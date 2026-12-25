@@ -133,40 +133,40 @@ export default function AdminConsole({
 
     if (Array.isArray(sRes.data)) {
       setServices(
-        sRes.data
-          .map((item) => mapServiceRow(item as Record<string, unknown>))
+        (sRes.data as Record<string, unknown>[])
+          .map((item) => mapServiceRow(item))
           .sort((a, b) => a.sortOrder - b.sortOrder)
       );
     }
 
     if (Array.isArray(prRes.data)) {
       setProjects(
-        prRes.data
-          .map((item) => mapProjectRow(item as Record<string, unknown>))
+        (prRes.data as Record<string, unknown>[])
+          .map((item) => mapProjectRow(item))
           .sort((a, b) => a.sortOrder - b.sortOrder)
       );
     }
 
     if (Array.isArray(exRes.data)) {
       setExperiences(
-        exRes.data
-          .map((item) => mapExperienceRow(item as Record<string, unknown>))
+        (exRes.data as Record<string, unknown>[])
+          .map((item) => mapExperienceRow(item))
           .sort((a, b) => a.sortOrder - b.sortOrder)
       );
     }
 
     if (Array.isArray(edRes.data)) {
       setEducation(
-        edRes.data
-          .map((item) => mapEducationRow(item as Record<string, unknown>))
+        (edRes.data as Record<string, unknown>[])
+          .map((item) => mapEducationRow(item))
           .sort((a, b) => a.sortOrder - b.sortOrder)
       );
     }
 
     if (Array.isArray(mRes.data)) {
       setMessages(
-        mRes.data
-          .map((item) => mapMessageRow(item as Record<string, unknown>))
+        (mRes.data as Record<string, unknown>[])
+          .map((item) => mapMessageRow(item))
           .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
       );
     }

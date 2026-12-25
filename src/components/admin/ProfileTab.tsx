@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import {
   Check,
   Copy,
@@ -174,11 +173,13 @@ export default function ProfileTab({
         setTfaMsg(error?.message || 'No se pudo iniciar la configuración de 2FA.');
         return;
       }
-      const qrData = await QRCode.toDataURL(data.totpURI, {
-        width: 220,
-        margin: 2,
-        color: { dark: '#10182C', light: '#FFFFFF' },
+      const qrRes = await fetch('/api/qr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uri: data.totpURI }),
       });
+      const qrJson = (await qrRes.json()) as { dataUrl?: string; error?: string };
+      const qrData = qrJson.dataUrl ?? '';
       setTfaSetupUri(data.totpURI);
       setTfaQrDataUrl(qrData);
       setTfaBackupCodes(data.backupCodes ?? []);

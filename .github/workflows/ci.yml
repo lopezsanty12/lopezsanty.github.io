@@ -11,7 +11,7 @@ on:
 
 jobs:
   verify:
-    name: Typecheck & Production Build
+    name: Lint, Typecheck & Production Build
     runs-on: ubuntu-latest
 
     steps:
@@ -22,9 +22,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
 
       - name: Typecheck Next.js app
         run: npm run typecheck

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { isS3StoragePath, resolveAssetUrl } from '@/lib/backend-client';
+import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import type { Locale, PortfolioData, ProjectData, Theme } from '@/lib/types';
 import ContactSection from './ContactSection';
@@ -14,14 +15,18 @@ import ProjectsSection from './ProjectsSection';
 import ServicesSection from './ServicesSection';
 import StackSection from './StackSection';
 
+const LOCALES = ['es', 'en'] as const;
+const THEMES = ['dark', 'light'] as const;
+
 interface PortfolioShellProps {
   initialData: PortfolioData;
   isAmplifyLive: boolean;
 }
 
 export default function PortfolioShell({ initialData, isAmplifyLive }: PortfolioShellProps) {
-  const [locale, setLocale] = useState<Locale>('es');
-  const [theme, setTheme] = useState<Theme>('dark');
+  const [locale, setLocaleState] = useLocalStorage<Locale>('portfolio-locale', 'es', LOCALES);
+  const [theme, setThemeState] = useLocalStorage<Theme>('portfolio-theme', 'dark', THEMES);
+
   const [selectedProject, setSelectedProject] = useState<ProjectData | null>(null);
   const [resolvedCoverUrls, setResolvedCoverUrls] = useState<Record<string, string>>({});
   const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string>(
@@ -32,23 +37,16 @@ export default function PortfolioShell({ initialData, isAmplifyLive }: Portfolio
   );
   const [resolvedCvUrl, setResolvedCvUrl] = useState<string>('');
 
+  // Sync locale and theme to <html> attributes whenever they change.
   useEffect(() => {
-    try {
-      const storedTheme = localStorage.getItem('portfolio-theme');
-      if (storedTheme === 'light' || storedTheme === 'dark') {
-        setTheme(storedTheme);
-        document.documentElement.setAttribute('data-theme', storedTheme);
-      }
-      const storedLocale = localStorage.getItem('portfolio-locale');
-      if (storedLocale === 'en' || storedLocale === 'es') {
-        setLocale(storedLocale);
-        document.documentElement.setAttribute('lang', storedLocale);
-      }
-    } catch {
-      // Ignore storage access errors in restricted browsers.
-    }
-  }, []);
+    document.documentElement.setAttribute('lang', locale);
+  }, [locale]);
 
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  // Resolve S3 presigned URLs for avatar, CV and project covers.
   useEffect(() => {
     let active = true;
 
@@ -90,24 +88,11 @@ export default function PortfolioShell({ initialData, isAmplifyLive }: Portfolio
   }, [initialData.profile.avatarStoragePath, initialData.profile.cvStoragePath, initialData.projects]);
 
   const handleLocaleChange = (next: Locale) => {
-    setLocale(next);
-    document.documentElement.setAttribute('lang', next);
-    try {
-      localStorage.setItem('portfolio-locale', next);
-    } catch {
-      // Ignore storage error
-    }
+    setLocaleState(next);
   };
 
   const handleThemeToggle = () => {
-    const next: Theme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    document.documentElement.setAttribute('data-theme', next);
-    try {
-      localStorage.setItem('portfolio-theme', next);
-    } catch {
-      // Ignore storage error
-    }
+    setThemeState(theme === 'dark' ? 'light' : 'dark');
   };
 
   const aboutCopy = UI_COPY[locale].about;

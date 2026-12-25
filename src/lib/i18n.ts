@@ -18,13 +18,12 @@ export const UI_COPY = {
       viewProjects: 'Explorar proyectos',
       contactMe: 'Hablemos',
       downloadCv: 'Descargar CV (PDF)',
-      captionRole: 'Technical Leader · PNUD / MIDES',
       captionCred: 'M.Sc. Seguridad Informática (Cum Laude)',
-      metrics: [
-        { value: 'PNUD / MIDES', label: 'Liderazgo técnico actual (RSH)' },
-        { value: 'AWS · GCP · Azure', label: 'Arquitectura y operación cloud' },
-        { value: 'Python · Kafka · IA', label: 'Datos, APIs y automatización' },
-        { value: 'M.Sc. Cum Laude', label: 'Seguridad Informática & Data Science' },
+      metricLabels: [
+        'Liderazgo técnico actual',
+        'Arquitectura y operación cloud',
+        'Datos, APIs y automatización',
+        'Seguridad Informática & Data Science',
       ],
     },
     about: {
@@ -145,13 +144,12 @@ export const UI_COPY = {
       viewProjects: 'Explore projects',
       contactMe: "Let's talk",
       downloadCv: 'Download CV (PDF)',
-      captionRole: 'Technical Leader · UNDP / MIDES',
       captionCred: 'M.Sc. Information Security (Cum Laude)',
-      metrics: [
-        { value: 'UNDP / MIDES', label: 'Current technical leadership (RSH)' },
-        { value: 'AWS · GCP · Azure', label: 'Cloud architecture & operations' },
-        { value: 'Python · Kafka · AI', label: 'Data, APIs & automation' },
-        { value: 'M.Sc. Cum Laude', label: 'InfoSec & Data Science' },
+      metricLabels: [
+        'Current technical leadership',
+        'Cloud architecture & operations',
+        'Data, APIs & automation',
+        'InfoSec & Data Science',
       ],
     },
     about: {

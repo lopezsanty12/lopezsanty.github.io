@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { ArrowUpRight, Download, Github, Linkedin, Mail, MapPin } from 'lucide-react';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import type { Locale, SiteProfileData } from '@/lib/types';
@@ -21,6 +22,15 @@ export default function HeroSection({
   const headline = pickLocale(locale, profile.headlineEs, profile.headlineEn);
   const subheadline = pickLocale(locale, profile.subheadlineEs, profile.subheadlineEn);
   const location = pickLocale(locale, profile.locationEs, profile.locationEn);
+  const currentRole = pickLocale(locale, profile.currentRoleEs, profile.currentRoleEn);
+
+  // Credibility strip — values derived from live profile data, labels from i18n.
+  const metrics = [
+    { value: currentRole, label: t.metricLabels[0] },
+    { value: 'AWS · GCP · Azure', label: t.metricLabels[1] },
+    { value: 'Python · Kafka · IA', label: t.metricLabels[2] },
+    { value: 'M.Sc. Cum Laude', label: t.metricLabels[3] },
+  ];
 
   return (
     <section id="top" className="section-hero">
@@ -77,24 +87,25 @@ export default function HeroSection({
 
           <div className="portrait-stage">
             <div className="portrait-halo">
-              <img
+              <Image
                 src={resolvedAvatarUrl || '/assets/profile.png'}
                 alt={profile.fullName}
                 className="portrait-img"
                 width={268}
                 height={268}
+                priority
               />
             </div>
             <div className="portrait-caption">
-              <strong>{t.captionRole}</strong>
+              <strong>{currentRole}</strong>
               <span>{t.captionCred}</span>
             </div>
           </div>
         </div>
 
         <div className="credibility-strip">
-          {t.metrics.map((metric) => (
-            <div key={metric.value} className="metric-cell">
+          {metrics.map((metric) => (
+            <div key={metric.label} className="metric-cell">
               <div className="metric-value">{metric.value}</div>
               <div className="metric-label">{metric.label}</div>
             </div>
