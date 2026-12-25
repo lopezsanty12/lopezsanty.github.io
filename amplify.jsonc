@@ -16,7 +16,7 @@
   },
   "deploy": {
     "install": "npm install",
-    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "build": "npx @aws-amplifygen3/adapter-nextjs build",
     "output_directory": ".amplify"
   },
   "backend": {

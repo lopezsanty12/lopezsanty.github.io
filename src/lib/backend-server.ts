@@ -1,4 +1,4 @@
-import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
+import { createClient, createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
 import { BACKEND_PUBLISHABLE_KEY, BACKEND_URL, isBackendConfigured } from './backend-config';
 import {
   mapEducationRow,
@@ -44,11 +44,27 @@ export async function verifyAdminRequest(request: Request): Promise<boolean> {
   }
 
   try {
+    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (bearerMatch) {
+      const token = bearerMatch[1].trim();
+      if (token) {
+        const authedClient = createClient(BACKEND_URL, BACKEND_PUBLISHABLE_KEY, {
+          webTokenProvider: () => token,
+        });
+        // Only `authenticated` has SELECT grant + RLS on contact_messages (`anon` is INSERT-only).
+        const { error } = await authedClient.from('contact_messages').select('id').limit(1);
+        return !error;
+      }
+    }
+
+    if (!cookieHeader) {
+      return false;
+    }
+
     const headers: Record<string, string> = {
       apikey: BACKEND_PUBLISHABLE_KEY,
+      cookie: cookieHeader,
     };
-    if (cookieHeader) headers.cookie = cookieHeader;
-    if (authHeader) headers.authorization = authHeader;
 
     const response = await fetch(`${BACKEND_URL}/auth/get-session`, {
       method: 'GET',

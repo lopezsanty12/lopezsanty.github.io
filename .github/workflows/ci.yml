@@ -30,4 +30,18 @@ jobs:
         run: npm run typecheck
 
       - name: Build Next.js application
-        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+        shell: bash
+        run: set -o pipefail; npm run build 2>&1 | tee build.log
+
+      - name: Annotate build failure output
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import os
+          if os.path.exists('build.log'):
+              text = open('build.log', 'r', encoding='utf-8', errors='replace').read()[-3500:]
+              escaped = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print(f"::error title=ci-build-failure::{escaped}")
+          PY

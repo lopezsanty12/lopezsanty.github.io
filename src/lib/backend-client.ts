@@ -45,6 +45,19 @@ export async function resolveAssetUrl(path: string | null | undefined): Promise<
   }
 }
 
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  try {
+    const { data } = await getBackendClient().auth.getSession();
+    const token = data.session?.access_token;
+    if (token) {
+      return { Authorization: `Bearer ${token}` };
+    }
+  } catch {
+    // Fall back to cookie credentials if session lookup fails.
+  }
+  return {};
+}
+
 export async function uploadPortfolioAsset(
   path: string,
   file: File,
@@ -65,6 +78,7 @@ export async function uploadPortfolioAsset(
   const response = await fetch('/api/storage/upload', {
     method: 'POST',
     credentials: 'include',
+    headers: await getAuthHeaders(),
     body: formData,
   });
 
@@ -91,6 +105,7 @@ export async function removePortfolioAsset(path: string): Promise<void> {
   const response = await fetch(`/api/storage/delete?path=${encodeURIComponent(path)}`, {
     method: 'DELETE',
     credentials: 'include',
+    headers: await getAuthHeaders(),
   });
   if (!response.ok) {
     throw new Error('No se pudo eliminar el archivo de Amazon S3.');
