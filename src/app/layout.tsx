@@ -27,7 +27,7 @@ const jetBrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL('https://lopezsanty.com'),
   title: {
-    default: 'Santiago López — Ingeniero de Datos, Backend & Cloud (AWS)',
+    default: 'Santiago López — Data & Cloud Architect · Backend Engineer',
     template: '%s | Santiago López',
   },
   description:
@@ -49,14 +49,14 @@ export const metadata: Metadata = {
     alternateLocale: ['en_US'],
     url: 'https://lopezsanty.com',
     siteName: 'Santiago López',
-    title: 'Santiago López — Data, Backend & Cloud Engineering',
+    title: 'Santiago López — Data & Cloud Architect · Backend Engineer',
     description:
       'Data platforms, streaming architecture, observability, and AWS cloud engineering.',
     images: ['/assets/project-web-infra.jpg'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Santiago López — Data, Backend & Cloud Engineering',
+    title: 'Santiago López — Data & Cloud Architect · Backend Engineer',
     description:
       'Data platforms, streaming architecture, observability, and AWS cloud engineering.',
     images: ['/assets/project-web-infra.jpg'],

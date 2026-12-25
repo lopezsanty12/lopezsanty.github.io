@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ExternalLink, Github, X } from 'lucide-react';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import type { Locale, ProjectData } from '@/lib/types';
@@ -14,9 +14,13 @@ interface ProjectModalProps {
 
 export default function ProjectModal({ locale, project, coverUrl, onClose }: ProjectModalProps) {
   const t = UI_COPY[locale].projects;
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!project) return;
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onClose();
@@ -52,11 +56,11 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
       }}
     >
       <div className="modal-panel">
-        <div className="modal-cover">
-          <img
-            src={coverUrl || '/assets/project-web-infra.jpg'}
-            alt={title}
-          />
+        <div className="modal-topbar">
+          <div className="modal-topbar-meta">
+            <span className="modal-cat-pill">{t.filters[project.category]}</span>
+            <span className="modal-year">{project.year}</span>
+          </div>
           <button
             type="button"
             className="modal-close"
@@ -68,47 +72,63 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
           </button>
         </div>
 
-        <div className="modal-content">
-          <div>
-            <div className="project-meta" style={{ marginBottom: 8 }}>
-              <span className="project-cat">{t.filters[project.category]}</span>
-              <span>{project.year}</span>
+        <div className="modal-scroll" ref={scrollRef}>
+          <div className="modal-cover">
+            <img
+              src={coverUrl || '/assets/project-web-infra.jpg'}
+              alt={title}
+            />
+          </div>
+
+          <div className="modal-body">
+            <div className="modal-hero-text">
+              <h3 id="project-modal-title" className="modal-title">
+                {title}
+              </h3>
+              <p className="modal-summary">{summary}</p>
             </div>
-            <h3 id="project-modal-title" className="section-title" style={{ fontSize: '1.6rem' }}>
-              {title}
-            </h3>
-            <p className="section-subtitle" style={{ fontSize: '0.96rem', marginTop: 8 }}>
-              {summary}
-            </p>
-          </div>
 
-          <div className="modal-section">
-            <h4>{t.modalChallenge}</h4>
-            <p>{challenge}</p>
-          </div>
+            <div className="modal-cards">
+              <section className="modal-detail-card">
+                <div className="modal-detail-head">
+                  <span className="modal-detail-num">01</span>
+                  <h4>{t.modalChallenge}</h4>
+                </div>
+                <p>{challenge}</p>
+              </section>
 
-          <div className="modal-section">
-            <h4>{t.modalArchitecture}</h4>
-            <p>{architecture}</p>
-          </div>
+              <section className="modal-detail-card modal-detail-card-accent">
+                <div className="modal-detail-head">
+                  <span className="modal-detail-num">02</span>
+                  <h4>{t.modalArchitecture}</h4>
+                </div>
+                <p>{architecture}</p>
+              </section>
 
-          <div className="modal-section">
-            <h4>{t.modalImpact}</h4>
-            <p>{impact}</p>
-          </div>
+              <section className="modal-detail-card modal-detail-card-impact">
+                <div className="modal-detail-head">
+                  <span className="modal-detail-num">03</span>
+                  <h4>{t.modalImpact}</h4>
+                </div>
+                <p>{impact}</p>
+              </section>
+            </div>
 
-          <div className="modal-section">
-            <h4>{t.modalStack}</h4>
-            <div className="tag-row">
-              {project.tags.map((tag) => (
-                <span key={tag} className="tag">
-                  {tag}
-                </span>
-              ))}
+            <div className="modal-stack-block">
+              <h4>{t.modalStack}</h4>
+              <div className="tag-row">
+                {project.tags.map((tag) => (
+                  <span key={tag} className="tag">
+                    {tag}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
+        </div>
 
-          <div className="modal-actions">
+        <div className="modal-actions">
+          <div className="modal-actions-links">
             {project.repoUrl && (
               <a
                 href={project.repoUrl}
@@ -131,10 +151,13 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
                 {t.modalLive}
               </a>
             )}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-              {t.modalClose}
-            </button>
+            {!project.repoUrl && !project.liveUrl && (
+              <span className="modal-private-note">{t.modalPrivateNote}</span>
+            )}
           </div>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+            {t.modalClose}
+          </button>
         </div>
       </div>
     </div>

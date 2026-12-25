@@ -72,6 +72,8 @@ export const UI_COPY = {
       modalRepo: 'Repositorio',
       modalLive: 'Sitio en vivo',
       modalClose: 'Cerrar',
+      modalPrivateNote: 'Caso de arquitectura · entorno privado',
+      backToProjects: 'Volver a proyectos',
       empty: 'No hay proyectos publicados en esta categoría todavía.',
     },
     experience: {
@@ -197,6 +199,8 @@ export const UI_COPY = {
       modalRepo: 'Repository',
       modalLive: 'Live site',
       modalClose: 'Close',
+      modalPrivateNote: 'Architecture case · private environment',
+      backToProjects: 'Back to projects',
       empty: 'No published projects in this category yet.',
     },
     experience: {

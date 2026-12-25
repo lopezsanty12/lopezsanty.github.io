@@ -9,8 +9,8 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
   profile: {
     profileKey: 'primary',
     fullName: 'Santiago López',
-    headlineEs: 'Ingeniero de Datos · Backend & Cloud',
-    headlineEn: 'Data Engineer · Backend & Cloud',
+    headlineEs: 'Arquitecto de Datos & Cloud · Backend Engineer',
+    headlineEn: 'Data & Cloud Architect · Backend Engineer',
     subheadlineEs:
       'Ayudo a organizaciones y equipos técnicos a diseñar plataformas de datos, arquitectura cloud en AWS y soluciones con IA confiables en producción.',
     subheadlineEn:

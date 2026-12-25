@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Menu, Moon, Sun, X } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 import { UI_COPY } from '@/lib/i18n';
 import type { Locale, Theme } from '@/lib/types';
 
@@ -28,7 +29,8 @@ export default function Navbar({ locale, theme, onLocaleChange, onThemeToggle }:
     <header className="site-header">
       <div className="container nav-inner">
         <a href="#top" className="brand-mark" aria-label="Santiago López">
-          Santiago López<span className="brand-dot" aria-hidden="true">.</span>
+          <BrandLogo height={24} className="brand-logo-svg" />
+          <span className="brand-wordmark">Santiago López</span>
         </a>
 
         <nav className="nav-links" aria-label={locale === 'es' ? 'Navegación principal' : 'Primary navigation'}>
