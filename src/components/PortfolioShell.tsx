@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { isS3StoragePath, resolveAssetUrl } from '@/lib/backend-client';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import type { Locale, PortfolioData, ProjectData, Theme } from '@/lib/types';
-import AdminSessionBar from './AdminSessionBar';
 import ContactSection from './ContactSection';
 import ExperienceSection from './ExperienceSection';
 import Footer from './Footer';
@@ -131,6 +130,7 @@ export default function PortfolioShell({ initialData, isAmplifyLive }: Portfolio
       <Navbar
         locale={locale}
         theme={theme}
+        isAmplifyLive={isAmplifyLive}
         onLocaleChange={handleLocaleChange}
         onThemeToggle={handleThemeToggle}
       />
@@ -191,8 +191,6 @@ export default function PortfolioShell({ initialData, isAmplifyLive }: Portfolio
       </main>
 
       <Footer locale={locale} profile={initialData.profile} />
-
-      <AdminSessionBar isAmplifyLive={isAmplifyLive} locale={locale} />
 
       <ProjectModal
         locale={locale}

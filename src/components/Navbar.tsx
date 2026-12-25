@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Menu, Moon, Sun, X } from 'lucide-react';
+import AdminSessionBar from '@/components/AdminSessionBar';
 import BrandLogo from '@/components/BrandLogo';
 import { UI_COPY } from '@/lib/i18n';
 import type { Locale, Theme } from '@/lib/types';
@@ -9,11 +10,18 @@ import type { Locale, Theme } from '@/lib/types';
 interface NavbarProps {
   locale: Locale;
   theme: Theme;
+  isAmplifyLive: boolean;
   onLocaleChange: (next: Locale) => void;
   onThemeToggle: () => void;
 }
 
-export default function Navbar({ locale, theme, onLocaleChange, onThemeToggle }: NavbarProps) {
+export default function Navbar({
+  locale,
+  theme,
+  isAmplifyLive,
+  onLocaleChange,
+  onThemeToggle,
+}: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const t = UI_COPY[locale].nav;
 
@@ -27,6 +35,7 @@ export default function Navbar({ locale, theme, onLocaleChange, onThemeToggle }:
 
   return (
     <header className="site-header">
+      <AdminSessionBar isAmplifyLive={isAmplifyLive} locale={locale} />
       <div className="container nav-inner">
         <a href="#top" className="brand-mark" aria-label="Santiago López">
           <BrandLogo height={24} className="brand-logo-svg" />
