@@ -1,107 +1,85 @@
-# Santiago López — Portafolio & Plataforma Cloud (Next.js 15 + AWS Amplify Gen 2)
+# Santiago López — Portafolio & Plataforma Cloud (Next.js 15 + AWS Amplify Gen 3)
 
-Rediseño completo del sitio web personal y portafolio de servicios de **Santiago Ventura López Ralac** (*Ingeniero de Datos | Senior Backend & Cloud Engineer*), migrado a **Next.js 15 App Router + TypeScript + Vanilla CSS** con backend fullstack en **AWS Amplify Gen 2**.
+Sitio web personal y portafolio de servicios de **Santiago Ventura López Ralac** (*Arquitecto de Datos & Cloud · Backend Engineer*), construido con **Next.js 15 App Router + TypeScript + Vanilla CSS** y backend nativo en **AWS Amplify Gen 3**.
 
-> **Privacidad en repositorio público:** Este repositorio no incluye números de teléfono personales, archivos PDF del CV ni credenciales/salidas reales de AWS (`amplify_outputs.json` está ignorado en `.gitignore`). El CV en PDF y las portadas adicionales se administran desde `/admin` y se almacenan en **Amazon S3 (Amplify Storage)**.
+> **Privacidad en repositorio público:** Este repositorio no incluye números de teléfono personales, archivos PDF del CV ni credenciales/salidas locales (`amplify.local.json` y `.secrets/` están ignorados en `.gitignore`). Las portadas adicionales y el CV en PDF opcional se administran desde `/admin` mediante **Amazon S3 (Integrations)**.
 
 ## Arquitectura
 
-- **Frontend:** Next.js 15 (App Router, SSR/ISR con revalidación), React 19, TypeScript y CSS moderno propio (sin Tailwind CDN).
-- **Internacionalización:** Soporte bilingüe completo **Español (`ES`) / Inglés (`EN`)** en toda la interfaz y en los modelos de datos.
-- **Tema:** Modo oscuro de ingeniería e infraestructura por defecto (`#0B0F14`) con selector de modo claro (`#F6F8FA`).
-- **AWS Amplify Gen 2 (`amplify/`):**
-  - **Auth (`amplify/auth/resource.ts`):** Amazon Cognito con inicio de sesión por correo electrónico y grupo `Admins`.
-  - **Data (`amplify/data/resource.ts`):** AWS AppSync + Amazon DynamoDB para `SiteProfile`, `ServiceItem`, `ProjectItem`, `ExperienceItem`, `EducationItem`, `SkillCategoryItem` y `ContactMessage`.
-    - Lectura pública mediante `apiKey` (solo lectura en contenido y `create` en `ContactMessage`).
-    - Escritura y bandeja de mensajes restringidas al grupo Cognito `Admins` (`userPool`).
-  - **Storage (`amplify/storage/resource.ts`):** Amazon S3 con permisos explícitos para `Admins` (`read`, `write`, `delete`) y lectura pública en `public/media/*` y `public/cv/*`.
+- **Frontend:** Next.js 15 (App Router, SSR/ISR con revalidación cada 300s), React 19, TypeScript y CSS moderno propio con variables de marca (`#10182C` Midnight Navy, `#255AE2` Cobalt Blue, `#F5F9FC` Cool Porcelain).
+- **Tipografías autoalojadas:** `@fontsource-variable/plus-jakarta-sans`, `@fontsource-variable/inter` y `@fontsource-variable/jetbrains-mono` (sin descargas externas durante el build).
+- **Internacionalización y temas:** Soporte bilingüe **Español (`ES`) / Inglés (`EN`)** y modo **oscuro / claro** con persistencia en `localStorage`.
+- **AWS Amplify Gen 3 (`amplify.jsonc` + `migrations/`):**
+  - **Base de datos (PostgreSQL 17 serverless):** 7 tablas creadas e inicializadas mediante [20261225120000_create_portfolio_schema.sql](migrations/20261225120000_create_portfolio_schema.sql): `site_profile`, `service_items`, `project_items`, `experience_items`, `education_items`, `skill_categories` y `contact_messages`.
+  - **Seguridad (RLS + Grants):** Row-Level Security habilitado en todas las tablas. El rol `anon` solo lee contenido publicado e inserta (`INSERT`-only) en `contact_messages`; `authenticated` tiene acceso completo para administración.
+  - **Autenticación (Better Auth):** Configurada en `amplify.jsonc` con `disableSignUp: true` (tanto en correo/contraseña como en código OTP por correo), `minPasswordLength: 12`, **TOTP (2FA)** y **Email OTP**.
+  - **Data API (PostgREST):** Cliente `@aws-amplifygen3/backend-client-js` para navegador y servidor, con fallback automático a `src/lib/seed-data.ts` si el backend está pausado o sin configurar.
+  - **Almacenamiento opcional (Amazon S3 Integrations):** Rutas API en `/api/storage/{url,upload,delete}` que utilizan `BUCKET_NAME` y `BUCKET_REGION` inyectados por Amplify; escritura y eliminación validadas con Bearer JWT / sesión autenticada.
 - **Panel de Administración (`/admin`):**
-  - Protegido por Cognito Auth (maneja el reto inicial `CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED` y valida pertenencia al grupo `Admins`).
-  - Pestañas: **Mensajes**, **Proyectos** (con carga de portadas a S3), **Servicios**, **Trayectoria** (experiencia + educación) y **Perfil & CV** (con carga/eliminación del CV en PDF en S3).
-  - Incluye botón de **Importar CV 2026 (Seed)** para poblar las tablas de DynamoDB en el primer despliegue.
-  - En entornos sin `amplify_outputs.json` desplegado, permite explorar la consola en modo **vista previa local**.
+  - Acceso discreto desde el ícono de candado en el footer o entrando manualmente a `/admin` (con `noindex`).
+  - Inicio de sesión con contraseña o código OTP por correo + paso completo de **verificación en 2 pasos (TOTP, correo o código de respaldo)**.
+  - Pestañas: **Mensajes**, **Proyectos**, **Servicios**, **Trayectoria** y **Perfil & CV** (incluye **configuración 2FA con QR local**, códigos de respaldo y **cambio de contraseña** con cierre de otras sesiones).
+  - En el sitio público (`/`), si el administrador tiene sesión activa, aparece una **barra discreta flotante** (escritorio y móvil) para volver a `/admin` o cerrar sesión directamente; para visitantes públicos no se muestra nada.
 
 ## Estructura Principal
 
 ```text
-├── amplify/
-│   ├── auth/resource.ts       # Cognito + grupo Admins
-│   ├── data/resource.ts       # Esquema AppSync / DynamoDB
-│   ├── storage/resource.ts    # Bucket S3 (portadas y CV PDF)
-│   ├── backend.ts             # Entry point defineBackend
-│   ├── package.json           # "type": "module"
-│   └── tsconfig.json
-├── public/assets/             # Foto de perfil y portadas editoriales
-├── scripts/
-│   └── ensure-amplify-outputs.mjs
+├── amplify.jsonc              # Configuración AWS Amplify Gen 3 (deploy + auth)
+├── migrations/
+│   └── 20261225120000_create_portfolio_schema.sql
+├── public/assets/             # Foto de perfil y fotografías editoriales
 ├── src/
 │   ├── app/
 │   │   ├── admin/page.tsx     # Consola /admin (noindex)
+│   │   ├── api/storage/       # Rutas S3 Integrations (url, upload, delete)
 │   │   ├── actions.ts         # Server Actions (contacto + revalidatePath)
-│   │   ├── globals.css        # Sistema de diseño Vanilla CSS
-│   │   ├── layout.tsx         # Fuentes, SEO, anti-FOUC tema/idioma
+│   │   ├── globals.css        # Sistema de diseño SL + estilos responsive
+│   │   ├── icon.svg           # Monograma SL
+│   │   ├── layout.tsx         # Fuentes Fontsource, SEO, anti-FOUC tema/idioma
 │   │   ├── page.tsx           # Home SSR/ISR + JSON-LD
 │   │   ├── robots.ts
 │   │   └── sitemap.ts
-│   ├── components/            # Componentes públicos y de /admin
-│   └── lib/                   # Tipos, seed CV 2026, i18n y clientes Amplify
-├── .github/workflows/ci.yml   # CI: npm install + typecheck + next build
-├── amplify.yml                # Pipeline CI/CD de AWS Amplify Hosting
+│   ├── components/            # Secciones públicas, AdminSessionBar y /admin
+│   └── lib/                   # Tipos, seed 2026, i18n, mappers y cliente Gen 3
+├── .github/workflows/ci.yml   # CI: install + typecheck + build + adapter-nextjs
 └── package.json
 ```
 
 ## Desarrollo Local
 
-### 1. Modo vista previa (sin cuenta AWS)
+### 1. Vista previa local (sin backend AWS)
 
 ```bash
 npm install
 npm run dev
 ```
 
-El script `predev` ejecuta `scripts/ensure-amplify-outputs.mjs`, creando un `amplify_outputs.json` mínimo local para que Next.js y TypeScript funcionen usando los datos semilla bilingües del CV 2026.
+Sin `AMPLIFY_BACKEND_URL` ni `AMPLIFY_BACKEND_PUBLISHABLE_KEY`, la aplicación muestra los datos de respaldo de `src/lib/seed-data.ts` y permite explorar `/admin` en modo vista previa en memoria.
 
-### 2. Con Sandbox real de AWS Amplify Gen 2
-
-Con credenciales AWS configuradas localmente:
+### 2. Con backend local de AWS Amplify Gen 3
 
 ```bash
-npx ampx sandbox
+aws amplifygen3 local run
 ```
 
-Este comando despliega un entorno personal temporal (Cognito, AppSync, DynamoDB y S3) y genera un `amplify_outputs.json` real (ignorado por Git). Al terminar de desarrollar, recuerda eliminarlo para evitar costos innecesarios:
-
-```bash
-npx ampx sandbox delete
-```
+Levanta PostgreSQL 17, la Data API y Better Auth localmente, aplicando `migrations/` automáticamente.
 
 ## Despliegue en AWS Amplify Hosting
 
-1. En **AWS Amplify Console**, crea una nueva aplicación conectada a este repositorio de GitHub (`lopezsanty12/lopezsanty.github.io`).
-2. Selecciona la rama a desplegar (`redesign/amplify-nextjs` para pruebas o `main` una vez aprobado el PR). Amplify detectará automáticamente `amplify.yml`.
-3. Espera a que finalice el despliegue de `backend` (`ampx pipeline-deploy`) y `frontend` (`next build`).
-4. **Configurar tu usuario Administrador:**
-   - Ve a **Amazon Cognito → User Pools** (creado por Amplify) → **Users → Create user** con tu correo y una contraseña temporal.
-   - Ve a **Groups → Admins** → **Add user to group** y selecciona tu usuario.
-5. Ingresa a `https://<tu-dominio>/admin`, inicia sesión, define tu nueva contraseña y presiona **Importar CV 2026 (Seed)**.
-6. *(Opcional)* En la pestaña **Perfil & CV**, puedes subir tu archivo PDF del CV hacia **Amazon S3**. Si existe un archivo cargado, aparecerá un botón de descarga en el inicio del sitio.
-7. **Dominio personalizado y WAF:** Conecta `lopezsanty.com` en Amplify Hosting y mantén DNS/WAF perimetral con Cloudflare.
-
-## Buenas Prácticas de Costos
-
-- **Evita activar AWS WAF integrado en Amplify** (inicia en ~\$15/mes + reglas); Cloudflare en modo DNS/WAF cubre la capa perimetral sin costo.
-- **No dejes sandboxes activos** (`npx ampx sandbox delete` al finalizar pruebas).
-- **Limpia previews de PR/ramas antiguas** si activas despliegues de vista previa.
-- Con ISR (`revalidate = 300`), Cognito Free Tier (10,000 MAU), DynamoDB Free Tier y almacenamiento S3 mínimo (< 50 MB), un portafolio personal suele operar entre **\$0 y \$3/mes** dependiendo del tráfico SSR y despliegues.
+1. Conecta el repositorio `lopezsanty12/lopezsanty.github.io` en **AWS Amplify Console** (rama `redesign/amplify-nextjs` para producción actual).
+2. Amplify aplica `amplify.jsonc`: ejecuta `npm install`, `npx @aws-amplifygen3/adapter-nextjs build` (salida `.amplify`) y aplica las migraciones SQL de `migrations/`.
+3. Crea tu usuario administrador en **Authentication** con `slopez@lopezsanty.com` (el registro público está deshabilitado).
+4. Entra a `/admin → Perfil & CV` para rotar tu contraseña y activar **2FA (TOTP)** escaneando el código QR local.
+5. *(Opcional)* Conecta un bucket en **Integrations → Amazon S3** para habilitar la carga de portadas y CV en PDF desde `/admin`.
+6. En **Domains**, conecta `lopezsanty.com` y `www.lopezsanty.com` **sin** comodín `*.lopezsanty.com`, dejando libre `blog.lopezsanty.com` para un blog futuro.
 
 ## Validación CI
 
-El flujo `.github/workflows/ci.yml` ejecuta en cada push y PR:
+El flujo `.github/workflows/ci.yml` ejecuta en Node.js 24:
 
 ```bash
 npm install --no-audit --no-fund
 npm run typecheck
 npm run build
+npx @aws-amplifygen3/adapter-nextjs build
 ```
-
-`npm run typecheck` valida tanto el proyecto Next.js (`tsconfig.json`) como la definición del backend Amplify Gen 2 (`amplify/tsconfig.json`).

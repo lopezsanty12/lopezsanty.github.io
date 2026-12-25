@@ -7,7 +7,20 @@
           "appName": "Santiago Lopez",
           "emailAndPassword": {
             "enabled": true,
-            "disableSignUp": true
+            "disableSignUp": true,
+            "minPasswordLength": 12
+          },
+          "plugins": {
+            "emailOtp": {
+              "enabled": true,
+              "disableSignUp": true
+            },
+            "twoFactor": {
+              "enabled": true,
+              "otp": {
+                "enabled": true
+              }
+            }
           }
         }
       }
@@ -24,7 +37,20 @@
       "appName": "Santiago Lopez",
       "emailAndPassword": {
         "enabled": true,
-        "disableSignUp": true
+        "disableSignUp": true,
+        "minPasswordLength": 12
+      },
+      "plugins": {
+        "emailOtp": {
+          "enabled": true,
+          "disableSignUp": true
+        },
+        "twoFactor": {
+          "enabled": true,
+          "otp": {
+            "enabled": true
+          }
+        }
       }
     }
   }

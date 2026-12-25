@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Briefcase,
-  Database,
   FolderGit2,
   Inbox,
   Layers,
@@ -29,7 +28,6 @@ import {
   profileToRow,
   projectToRow,
   serviceToRow,
-  skillCategoryToRow,
 } from '@/lib/backend-mappers';
 import { PREVIEW_SAMPLE_MESSAGES } from '@/lib/seed-data';
 import type {
@@ -71,7 +69,6 @@ export default function AdminConsole({
   const [tab, setTab] = useState<AdminTab>('messages');
   const [toast, setToast] = useState<string>('');
   const [toastKind, setToastKind] = useState<'ok' | 'danger'>('ok');
-  const [seeding, setSeeding] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
   useEffect(() => {
@@ -188,85 +185,6 @@ export default function AdminConsole({
     return <AdminAuthGate isAmplifyLive={isAmplifyLive} onAuthenticated={setSession} />;
   }
 
-  const handleSeedCV = async () => {
-    if (session.isPreview) {
-      notify('Vista previa local: los datos del CV 2026 ya están cargados en memoria.');
-      return;
-    }
-    setSeeding(true);
-    try {
-      const client = getBackendClient();
-      let createdCount = 0;
-
-      const existingProfile = await client.from('site_profile').select('id').limit(1);
-      throwIfError(existingProfile.error, 'Error consultando site_profile.');
-      if (!existingProfile.data?.length) {
-        const res = await client.from('site_profile').insert(profileToRow(initialSeed.profile));
-        throwIfError(res.error, 'Error insertando site_profile.');
-        createdCount += 1;
-      }
-
-      const existingServices = await client.from('service_items').select('id').limit(1);
-      throwIfError(existingServices.error, 'Error consultando service_items.');
-      if (!existingServices.data?.length) {
-        for (const item of initialSeed.services) {
-          const res = await client.from('service_items').insert(serviceToRow(item));
-          throwIfError(res.error, 'Error insertando service_items.');
-          createdCount += 1;
-        }
-      }
-
-      const existingProjects = await client.from('project_items').select('id').limit(1);
-      throwIfError(existingProjects.error, 'Error consultando project_items.');
-      if (!existingProjects.data?.length) {
-        for (const item of initialSeed.projects) {
-          const res = await client.from('project_items').insert(projectToRow(item));
-          throwIfError(res.error, 'Error insertando project_items.');
-          createdCount += 1;
-        }
-      }
-
-      const existingExp = await client.from('experience_items').select('id').limit(1);
-      throwIfError(existingExp.error, 'Error consultando experience_items.');
-      if (!existingExp.data?.length) {
-        for (const item of initialSeed.experiences) {
-          const res = await client.from('experience_items').insert(experienceToRow(item));
-          throwIfError(res.error, 'Error insertando experience_items.');
-          createdCount += 1;
-        }
-      }
-
-      const existingEdu = await client.from('education_items').select('id').limit(1);
-      throwIfError(existingEdu.error, 'Error consultando education_items.');
-      if (!existingEdu.data?.length) {
-        for (const item of initialSeed.education) {
-          const res = await client.from('education_items').insert(educationToRow(item));
-          throwIfError(res.error, 'Error insertando education_items.');
-          createdCount += 1;
-        }
-      }
-
-      const existingSkills = await client.from('skill_categories').select('id').limit(1);
-      throwIfError(existingSkills.error, 'Error consultando skill_categories.');
-      if (!existingSkills.data?.length) {
-        for (const item of initialSeed.skillCategories) {
-          const res = await client.from('skill_categories').insert(skillCategoryToRow(item));
-          throwIfError(res.error, 'Error insertando skill_categories.');
-          createdCount += 1;
-        }
-      }
-
-      await revalidatePortfolioAction();
-      await loadLiveRecords();
-      notify(`Seed completado (${createdCount} registros creados en tablas vacías).`);
-    } catch (error) {
-      console.error('[admin] Seed failed:', error);
-      notify(error instanceof Error ? error.message : 'Error al ejecutar seed en PostgreSQL 17.', 'danger');
-    } finally {
-      setSeeding(false);
-    }
-  };
-
   const handleSignOut = async () => {
     if (!session.isPreview) {
       try {
@@ -296,10 +214,8 @@ export default function AdminConsole({
             </span>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-            <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              {session.email}
-            </span>
+          <div className="admin-header-actions">
+            <span className="admin-header-email mono">{session.email}</span>
             <button
               type="button"
               id="admin-theme-toggle-btn"
@@ -310,19 +226,9 @@ export default function AdminConsole({
             >
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-            <button
-              type="button"
-              id="admin-seed-btn"
-              className="btn btn-secondary btn-sm"
-              onClick={handleSeedCV}
-              disabled={seeding}
-            >
-              <Database size={14} />
-              {seeding ? 'Importando...' : 'Importar CV 2026 (Seed)'}
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={handleSignOut}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleSignOut}>
               <LogOut size={14} />
-              Salir
+              Cerrar sesión
             </button>
           </div>
         </div>
@@ -593,6 +499,7 @@ export default function AdminConsole({
         {tab === 'profile' && (
           <ProfileTab
             profile={profile}
+            isAmplifyLive={isAmplifyLive}
             isStorageLive={isStorageLive}
             isPreview={session.isPreview}
             onSave={async (updated) => {

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { isS3StoragePath, resolveAssetUrl } from '@/lib/backend-client';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import type { Locale, PortfolioData, ProjectData, Theme } from '@/lib/types';
+import AdminSessionBar from './AdminSessionBar';
 import ContactSection from './ContactSection';
 import ExperienceSection from './ExperienceSection';
 import Footer from './Footer';
@@ -19,7 +20,7 @@ interface PortfolioShellProps {
   isAmplifyLive: boolean;
 }
 
-export default function PortfolioShell({ initialData }: PortfolioShellProps) {
+export default function PortfolioShell({ initialData, isAmplifyLive }: PortfolioShellProps) {
   const [locale, setLocale] = useState<Locale>('es');
   const [theme, setTheme] = useState<Theme>('dark');
   const [selectedProject, setSelectedProject] = useState<ProjectData | null>(null);
@@ -190,6 +191,8 @@ export default function PortfolioShell({ initialData }: PortfolioShellProps) {
       </main>
 
       <Footer locale={locale} profile={initialData.profile} />
+
+      <AdminSessionBar isAmplifyLive={isAmplifyLive} locale={locale} />
 
       <ProjectModal
         locale={locale}
