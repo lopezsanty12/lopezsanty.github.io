@@ -19,11 +19,9 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"],
-      "@amplify/*": ["./amplify/*"],
-      "@outputs": ["./amplify_outputs.json"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["next-env.d.ts", "src/**/*.ts", "src/**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", "amplify"]
+  "exclude": ["node_modules"]
 }

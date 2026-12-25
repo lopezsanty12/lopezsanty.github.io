@@ -1,8 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { getCookieBasedServerClient } from '@/lib/amplify-server';
-import { isAmplifyConfigured } from '@/lib/amplify-config';
+import { isBackendConfigured } from '@/lib/backend-config';
+import { getServerBackendClient } from '@/lib/backend-server';
 import type { Locale } from '@/lib/types';
 
 export interface ContactSubmissionInput {
@@ -28,7 +28,7 @@ export async function submitContactMessageAction(
 ): Promise<ContactSubmissionResult> {
   // Quietly succeed for bots filling the hidden honeypot field.
   if (input.website && input.website.trim().length > 0) {
-    return { ok: true, mode: isAmplifyConfigured ? 'live' : 'preview' };
+    return { ok: true, mode: isBackendConfigured ? 'live' : 'preview' };
   }
 
   const name = (input.name ?? '').trim();
@@ -48,37 +48,35 @@ export async function submitContactMessageAction(
     return { ok: false, errorCode: 'INVALID_MESSAGE' };
   }
 
-  if (!isAmplifyConfigured) {
+  if (!isBackendConfigured) {
     return { ok: true, mode: 'preview' };
   }
 
-  const client = getCookieBasedServerClient();
+  const client = getServerBackendClient();
   if (!client) {
     return { ok: false, errorCode: 'SERVER_ERROR' };
   }
 
   try {
-    const { errors } = await client.models.ContactMessage.create(
-      {
-        name,
-        email,
-        organization: organization || undefined,
-        serviceInterest: serviceInterest || undefined,
-        message,
-        locale,
-        status: 'NEW',
-      },
-      { authMode: 'apiKey' }
-    );
+    // Do NOT chain .select() after insert: anon has INSERT-only grant on contact_messages.
+    const { error } = await client.from('contact_messages').insert({
+      name,
+      email,
+      organization,
+      service_interest: serviceInterest,
+      message,
+      locale,
+      status: 'NEW',
+    });
 
-    if (errors && errors.length > 0) {
-      console.error('[actions] AppSync create ContactMessage errors:', errors);
+    if (error) {
+      console.error('[actions] PostgREST insert contact_messages error:', error);
       return { ok: false, errorCode: 'SERVER_ERROR' };
     }
 
     return { ok: true, mode: 'live' };
   } catch (error) {
-    console.error('[actions] Failed to persist ContactMessage:', error);
+    console.error('[actions] Failed to persist contact_messages row:', error);
     return { ok: false, errorCode: 'SERVER_ERROR' };
   }
 }

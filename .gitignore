@@ -33,8 +33,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# AWS Amplify Gen 2 generated outputs (never commit credentials/endpoints)
-.amplify
+# AWS Amplify Gen 3 local outputs & secrets
+/.amplify/
+/amplify.local.json
+.secrets/
 amplify_outputs*
 amplifyconfiguration*
 

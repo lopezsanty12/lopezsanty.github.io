@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
-import ConfigureAmplifyClient from '@/components/ConfigureAmplifyClient';
 import './globals.css';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -37,7 +36,7 @@ export const metadata: Metadata = {
     'Santiago Ventura López Ralac',
     'Data Engineer Guatemala',
     'Backend Engineer Python FastAPI',
-    'AWS Amplify Gen 2',
+    'AWS Amplify Gen 3',
     'Amazon MSK Kafka',
     'Cloud DevOps',
     'PostgreSQL DBA',
@@ -94,10 +93,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body>
-        <ConfigureAmplifyClient />
-        {children}
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

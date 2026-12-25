@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ExternalLink, FileUp, Save, Trash2 } from 'lucide-react';
-import { removePortfolioAsset, resolveAssetUrl, uploadPortfolioAsset } from '@/lib/amplify-client';
+import { removePortfolioAsset, resolveAssetUrl, uploadPortfolioAsset } from '@/lib/backend-client';
 import type { SiteProfileData } from '@/lib/types';
 
 interface ProfileTabProps {
@@ -29,7 +29,7 @@ export default function ProfileTab({ profile, isStorageLive, isPreview, onSave }
     }
 
     if (isPreview || !isStorageLive) {
-      setCvFeedback('S3 estará disponible cuando despliegues Amplify Gen 2 (npx ampx sandbox o Amplify Console).');
+      setCvFeedback('S3 se activa al conectar un bucket en Amplify Console → Integrations → Amazon S3 (BUCKET_NAME).');
       return;
     }
 

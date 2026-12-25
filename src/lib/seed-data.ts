@@ -162,22 +162,22 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
       titleEs: 'lopezsanty.com — Plataforma Cloud & CMS',
       titleEn: 'lopezsanty.com — Cloud Platform & CMS',
       summaryEs:
-        'Arquitectura web bilingüe sobre Next.js y AWS Amplify Gen 2 con seguridad perimetral en Cloudflare (WAF, DNS y protección DDoS) y gestión dinámica de contenidos.',
+        'Arquitectura web bilingüe sobre Next.js 15 y AWS Amplify Gen 3 con PostgreSQL 17 (RLS), Better Auth y seguridad perimetral en Cloudflare.',
       summaryEn:
-        'Bilingual web platform built on Next.js and AWS Amplify Gen 2 behind Cloudflare edge security (WAF, DNS & DDoS protection) with dynamic content management.',
+        'Bilingual web platform built on Next.js 15 and AWS Amplify Gen 3 with PostgreSQL 17 (RLS), Better Auth, and Cloudflare edge security.',
       challengeEs:
         'Evolucionar de una página estática hacia un portafolio profesional administrable, rápido y seguro que refleje servicios, casos de estudio y recepción de consultas en español e inglés.',
       challengeEn:
         'Evolving from a static landing page into a fast, secure, and maintainable portfolio showcasing services, case studies, and inquiries in Spanish and English.',
       architectureEs:
-        'Frontend en Next.js con renderizado híbrido SSR/ISR y protección perimetral en Cloudflare, respaldado por AWS Amplify Gen 2 con autenticación en Cognito, API GraphQL en AppSync sobre DynamoDB y almacenamiento en Amazon S3.',
+        'Frontend en Next.js 15 con renderizado híbrido SSR/ISR y protección perimetral en Cloudflare, respaldado por AWS Amplify Gen 3 con autenticación Better Auth, Data API (PostgREST) sobre PostgreSQL 17 serverless con Row-Level Security (RLS) e integración opcional de Amazon S3.',
       architectureEn:
-        'Next.js frontend with hybrid SSR/ISR behind Cloudflare edge security, backed by AWS Amplify Gen 2 with Cognito authentication, AppSync GraphQL over DynamoDB, and Amazon S3 storage.',
+        'Next.js 15 frontend with hybrid SSR/ISR behind Cloudflare edge security, backed by AWS Amplify Gen 3 with Better Auth authentication, PostgREST Data API over serverless PostgreSQL 17 with Row-Level Security (RLS), and optional Amazon S3 integration.',
       impactEs:
-        'Administración ágil de proyectos, servicios y trayectoria en dos idiomas con despliegue continuo y bajo costo operativo en AWS.',
+        'Administración ágil de proyectos, servicios y trayectoria en dos idiomas con despliegue continuo, migraciones SQL versionadas y bajo costo operativo en AWS.',
       impactEn:
-        'Streamlined bilingual management of projects, services, and experience with continuous deployment and low operational cost on AWS.',
-      tags: ['Next.js', 'AWS Amplify', 'Cognito', 'DynamoDB', 'Cloudflare WAF'],
+        'Streamlined bilingual management of projects, services, and experience with continuous deployment, versioned SQL migrations, and low operational cost on AWS.',
+      tags: ['Next.js 15', 'AWS Amplify Gen 3', 'PostgreSQL 17', 'RLS', 'Cloudflare WAF'],
       coverImagePath: '/assets/project-web-infra.jpg',
       repoUrl: 'https://github.com/lopezsanty12/lopezsanty.github.io',
       liveUrl: 'https://lopezsanty.com',
@@ -422,7 +422,7 @@ export const SEED_PORTFOLIO_DATA: PortfolioData = {
         'CloudWatch',
         'IAM · S3 · EC2 · Route53',
         'CloudFormation',
-        'AWS Amplify Gen 2',
+        'AWS Amplify Gen 3',
         'GCP',
         'Azure (ACR)',
         'Docker',

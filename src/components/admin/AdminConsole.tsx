@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { signOut } from 'aws-amplify/auth';
 import {
   ArrowLeft,
   Briefcase,
@@ -17,15 +16,27 @@ import {
 } from 'lucide-react';
 import { revalidatePortfolioAction } from '@/app/actions';
 import BrandLogo from '@/components/BrandLogo';
-import { getAdminDataClient } from '@/lib/amplify-client';
+import { getBackendClient } from '@/lib/backend-client';
+import {
+  educationToRow,
+  experienceToRow,
+  mapEducationRow,
+  mapExperienceRow,
+  mapMessageRow,
+  mapProfileRow,
+  mapProjectRow,
+  mapServiceRow,
+  profileToRow,
+  projectToRow,
+  serviceToRow,
+  skillCategoryToRow,
+} from '@/lib/backend-mappers';
 import { PREVIEW_SAMPLE_MESSAGES } from '@/lib/seed-data';
 import type {
   ContactMessageData,
   EducationData,
   ExperienceData,
-  MessageStatus,
   PortfolioData,
-  ProjectCategory,
   ProjectData,
   ServiceData,
   SiteProfileData,
@@ -45,18 +56,10 @@ interface AdminConsoleProps {
   isStorageLive: boolean;
 }
 
-function asStrArray(arr: Array<string | null> | null | undefined): string[] {
-  return (arr ?? []).filter((x): x is string => typeof x === 'string');
-}
-
-function asCategory(val: string | null | undefined): ProjectCategory {
-  if (val === 'DATA_AI' || val === 'CLOUD_DEVOPS' || val === 'FULLSTACK') return val;
-  return 'FULLSTACK';
-}
-
-function asStatus(val: string | null | undefined): MessageStatus {
-  if (val === 'NEW' || val === 'READ' || val === 'REPLIED' || val === 'ARCHIVED') return val;
-  return 'NEW';
+function throwIfError(error: { message?: string } | null | undefined, fallback: string) {
+  if (error) {
+    throw new Error(error.message || fallback);
+  }
 }
 
 export default function AdminConsole({
@@ -67,6 +70,7 @@ export default function AdminConsole({
   const [session, setSession] = useState<{ email: string; isPreview: boolean } | null>(null);
   const [tab, setTab] = useState<AdminTab>('messages');
   const [toast, setToast] = useState<string>('');
+  const [toastKind, setToastKind] = useState<'ok' | 'danger'>('ok');
   const [seeding, setSeeding] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
@@ -100,157 +104,72 @@ export default function AdminConsole({
   const [education, setEducation] = useState<EducationData[]>(initialSeed.education);
   const [messages, setMessages] = useState<ContactMessageData[]>(PREVIEW_SAMPLE_MESSAGES);
 
-  const notify = (msg: string) => {
+  const notify = (msg: string, kind: 'ok' | 'danger' = 'ok') => {
+    setToastKind(kind);
     setToast(msg);
     setTimeout(() => setToast(''), 4000);
   };
 
   const loadLiveRecords = useCallback(async () => {
-    const client = getAdminDataClient();
-    const authOpts = { authMode: 'userPool' as const };
+    const client = getBackendClient();
 
     const [pRes, sRes, prRes, exRes, edRes, mRes] = await Promise.all([
-      client.models.SiteProfile.list(authOpts),
-      client.models.ServiceItem.list(authOpts),
-      client.models.ProjectItem.list(authOpts),
-      client.models.ExperienceItem.list(authOpts),
-      client.models.EducationItem.list(authOpts),
-      client.models.ContactMessage.list(authOpts),
+      client.from('site_profile').select('*').limit(1),
+      client.from('service_items').select('*').order('sort_order', { ascending: true }),
+      client.from('project_items').select('*').order('sort_order', { ascending: true }),
+      client.from('experience_items').select('*').order('sort_order', { ascending: true }),
+      client.from('education_items').select('*').order('sort_order', { ascending: true }),
+      client.from('contact_messages').select('*').order('created_at', { ascending: false }),
     ]);
 
-    const rp = pRes.data?.[0];
+    throwIfError(pRes.error, 'Error leyendo site_profile.');
+    throwIfError(sRes.error, 'Error leyendo service_items.');
+    throwIfError(prRes.error, 'Error leyendo project_items.');
+    throwIfError(exRes.error, 'Error leyendo experience_items.');
+    throwIfError(edRes.error, 'Error leyendo education_items.');
+    throwIfError(mRes.error, 'Error leyendo contact_messages.');
+
+    const rp = Array.isArray(pRes.data) ? (pRes.data[0] as Record<string, unknown> | undefined) : undefined;
     if (rp) {
-      setProfile({
-        id: rp.id,
-        profileKey: rp.profileKey,
-        fullName: rp.fullName,
-        headlineEs: rp.headlineEs,
-        headlineEn: rp.headlineEn,
-        subheadlineEs: rp.subheadlineEs,
-        subheadlineEn: rp.subheadlineEn,
-        bioEs: rp.bioEs,
-        bioEn: rp.bioEn,
-        locationEs: rp.locationEs,
-        locationEn: rp.locationEn,
-        email: rp.email,
-        githubUrl: rp.githubUrl,
-        linkedinUrl: rp.linkedinUrl,
-        domain: rp.domain,
-        availabilityEs: rp.availabilityEs,
-        availabilityEn: rp.availabilityEn,
-        currentRoleEs: rp.currentRoleEs,
-        currentRoleEn: rp.currentRoleEn,
-        cvStoragePath: rp.cvStoragePath ?? '',
-        cvFileName: rp.cvFileName ?? 'CV-Santiago-Lopez-2026.pdf',
-        avatarStoragePath: rp.avatarStoragePath ?? '/assets/profile.png',
-      });
+      setProfile(mapProfileRow(rp));
     }
 
-    if (sRes.data) {
+    if (Array.isArray(sRes.data)) {
       setServices(
         sRes.data
-          .map((item) => ({
-            id: item.id,
-            slug: item.slug,
-            sortOrder: item.sortOrder,
-            iconKey: item.iconKey,
-            titleEs: item.titleEs,
-            titleEn: item.titleEn,
-            descriptionEs: item.descriptionEs,
-            descriptionEn: item.descriptionEn,
-            highlightsEs: asStrArray(item.highlightsEs),
-            highlightsEn: asStrArray(item.highlightsEn),
-            published: item.published !== false,
-          }))
+          .map((item) => mapServiceRow(item as Record<string, unknown>))
           .sort((a, b) => a.sortOrder - b.sortOrder)
       );
     }
 
-    if (prRes.data) {
+    if (Array.isArray(prRes.data)) {
       setProjects(
         prRes.data
-          .map((item) => ({
-            id: item.id,
-            slug: item.slug,
-            sortOrder: item.sortOrder,
-            category: asCategory(item.category),
-            year: item.year,
-            titleEs: item.titleEs,
-            titleEn: item.titleEn,
-            summaryEs: item.summaryEs,
-            summaryEn: item.summaryEn,
-            challengeEs: item.challengeEs,
-            challengeEn: item.challengeEn,
-            architectureEs: item.architectureEs,
-            architectureEn: item.architectureEn,
-            impactEs: item.impactEs,
-            impactEn: item.impactEn,
-            tags: asStrArray(item.tags),
-            coverImagePath: item.coverImagePath ?? '/assets/project-web-infra.jpg',
-            repoUrl: item.repoUrl ?? '',
-            liveUrl: item.liveUrl ?? '',
-            featured: Boolean(item.featured),
-            published: item.published !== false,
-          }))
+          .map((item) => mapProjectRow(item as Record<string, unknown>))
           .sort((a, b) => a.sortOrder - b.sortOrder)
       );
     }
 
-    if (exRes.data) {
+    if (Array.isArray(exRes.data)) {
       setExperiences(
         exRes.data
-          .map((item) => ({
-            id: item.id,
-            sortOrder: item.sortOrder,
-            roleEs: item.roleEs,
-            roleEn: item.roleEn,
-            organization: item.organization,
-            location: item.location,
-            periodEs: item.periodEs,
-            periodEn: item.periodEn,
-            bulletsEs: asStrArray(item.bulletsEs),
-            bulletsEn: asStrArray(item.bulletsEn),
-            current: Boolean(item.current),
-            published: item.published !== false,
-          }))
+          .map((item) => mapExperienceRow(item as Record<string, unknown>))
           .sort((a, b) => a.sortOrder - b.sortOrder)
       );
     }
 
-    if (edRes.data) {
+    if (Array.isArray(edRes.data)) {
       setEducation(
         edRes.data
-          .map((item) => ({
-            id: item.id,
-            sortOrder: item.sortOrder,
-            degreeEs: item.degreeEs,
-            degreeEn: item.degreeEn,
-            institution: item.institution,
-            yearEs: item.yearEs,
-            yearEn: item.yearEn,
-            distinctionEs: item.distinctionEs ?? '',
-            distinctionEn: item.distinctionEn ?? '',
-            published: item.published !== false,
-          }))
+          .map((item) => mapEducationRow(item as Record<string, unknown>))
           .sort((a, b) => a.sortOrder - b.sortOrder)
       );
     }
 
-    if (mRes.data) {
+    if (Array.isArray(mRes.data)) {
       setMessages(
         mRes.data
-          .map((item) => ({
-            id: item.id,
-            name: item.name,
-            email: item.email,
-            organization: item.organization ?? '',
-            serviceInterest: item.serviceInterest ?? '',
-            message: item.message,
-            locale: item.locale ?? 'es',
-            status: asStatus(item.status),
-            adminNotes: item.adminNotes ?? '',
-            createdAt: item.createdAt,
-          }))
+          .map((item) => mapMessageRow(item as Record<string, unknown>))
           .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
       );
     }
@@ -259,8 +178,8 @@ export default function AdminConsole({
   useEffect(() => {
     if (session && !session.isPreview && isAmplifyLive) {
       loadLiveRecords().catch((err) => {
-        console.error('[admin] Failed loading Amplify data:', err);
-        notify('Error cargando registros desde DynamoDB.');
+        console.error('[admin] Failed loading Amplify Gen 3 data:', err);
+        notify('Error cargando registros desde PostgreSQL 17.', 'danger');
       });
     }
   }, [session, isAmplifyLive, loadLiveRecords]);
@@ -276,52 +195,63 @@ export default function AdminConsole({
     }
     setSeeding(true);
     try {
-      const client = getAdminDataClient();
-      const authOpts = { authMode: 'userPool' as const };
+      const client = getBackendClient();
       let createdCount = 0;
 
-      const existingProfile = await client.models.SiteProfile.list(authOpts);
+      const existingProfile = await client.from('site_profile').select('id').limit(1);
+      throwIfError(existingProfile.error, 'Error consultando site_profile.');
       if (!existingProfile.data?.length) {
-        await client.models.SiteProfile.create({ ...initialSeed.profile }, authOpts);
+        const res = await client.from('site_profile').insert(profileToRow(initialSeed.profile));
+        throwIfError(res.error, 'Error insertando site_profile.');
         createdCount += 1;
       }
 
-      const existingServices = await client.models.ServiceItem.list(authOpts);
+      const existingServices = await client.from('service_items').select('id').limit(1);
+      throwIfError(existingServices.error, 'Error consultando service_items.');
       if (!existingServices.data?.length) {
         for (const item of initialSeed.services) {
-          await client.models.ServiceItem.create({ ...item }, authOpts);
+          const res = await client.from('service_items').insert(serviceToRow(item));
+          throwIfError(res.error, 'Error insertando service_items.');
           createdCount += 1;
         }
       }
 
-      const existingProjects = await client.models.ProjectItem.list(authOpts);
+      const existingProjects = await client.from('project_items').select('id').limit(1);
+      throwIfError(existingProjects.error, 'Error consultando project_items.');
       if (!existingProjects.data?.length) {
         for (const item of initialSeed.projects) {
-          await client.models.ProjectItem.create({ ...item }, authOpts);
+          const res = await client.from('project_items').insert(projectToRow(item));
+          throwIfError(res.error, 'Error insertando project_items.');
           createdCount += 1;
         }
       }
 
-      const existingExp = await client.models.ExperienceItem.list(authOpts);
+      const existingExp = await client.from('experience_items').select('id').limit(1);
+      throwIfError(existingExp.error, 'Error consultando experience_items.');
       if (!existingExp.data?.length) {
         for (const item of initialSeed.experiences) {
-          await client.models.ExperienceItem.create({ ...item }, authOpts);
+          const res = await client.from('experience_items').insert(experienceToRow(item));
+          throwIfError(res.error, 'Error insertando experience_items.');
           createdCount += 1;
         }
       }
 
-      const existingEdu = await client.models.EducationItem.list(authOpts);
+      const existingEdu = await client.from('education_items').select('id').limit(1);
+      throwIfError(existingEdu.error, 'Error consultando education_items.');
       if (!existingEdu.data?.length) {
         for (const item of initialSeed.education) {
-          await client.models.EducationItem.create({ ...item }, authOpts);
+          const res = await client.from('education_items').insert(educationToRow(item));
+          throwIfError(res.error, 'Error insertando education_items.');
           createdCount += 1;
         }
       }
 
-      const existingSkills = await client.models.SkillCategoryItem.list(authOpts);
+      const existingSkills = await client.from('skill_categories').select('id').limit(1);
+      throwIfError(existingSkills.error, 'Error consultando skill_categories.');
       if (!existingSkills.data?.length) {
         for (const item of initialSeed.skillCategories) {
-          await client.models.SkillCategoryItem.create({ ...item }, authOpts);
+          const res = await client.from('skill_categories').insert(skillCategoryToRow(item));
+          throwIfError(res.error, 'Error insertando skill_categories.');
           createdCount += 1;
         }
       }
@@ -331,7 +261,7 @@ export default function AdminConsole({
       notify(`Seed completado (${createdCount} registros creados en tablas vacías).`);
     } catch (error) {
       console.error('[admin] Seed failed:', error);
-      notify('Error al ejecutar seed en DynamoDB.');
+      notify(error instanceof Error ? error.message : 'Error al ejecutar seed en PostgreSQL 17.', 'danger');
     } finally {
       setSeeding(false);
     }
@@ -339,7 +269,11 @@ export default function AdminConsole({
 
   const handleSignOut = async () => {
     if (!session.isPreview) {
-      await signOut();
+      try {
+        await getBackendClient().auth.signOut();
+      } catch (err) {
+        console.warn('[admin] Sign out warning:', err);
+      }
     }
     setSession(null);
   };
@@ -358,7 +292,7 @@ export default function AdminConsole({
               <strong>Consola Admin</strong>
             </div>
             <span className={`status-badge ${session.isPreview ? 'preview' : 'live'}`}>
-              {session.isPreview ? 'VISTA PREVIA LOCAL' : 'AWS AMPLIFY LIVE'}
+              {session.isPreview ? 'VISTA PREVIA LOCAL' : 'POSTGRES 17 · LIVE'}
             </span>
           </div>
 
@@ -420,7 +354,7 @@ export default function AdminConsole({
 
       <main className="container admin-body">
         {toast && (
-          <div className="alert alert-ok" style={{ marginBottom: 18 }} role="status">
+          <div className={`alert ${toastKind === 'danger' ? 'alert-danger' : 'alert-ok'}`} style={{ marginBottom: 18 }} role="status">
             {toast}
           </div>
         )}
@@ -430,10 +364,14 @@ export default function AdminConsole({
             messages={messages}
             onUpdate={async (msg, status, adminNotes) => {
               if (!session.isPreview && msg.id) {
-                await getAdminDataClient().models.ContactMessage.update(
-                  { id: msg.id, status, adminNotes },
-                  { authMode: 'userPool' }
-                );
+                const { error } = await getBackendClient()
+                  .from('contact_messages')
+                  .update({ status, admin_notes: adminNotes })
+                  .eq('id', msg.id);
+                if (error) {
+                  notify(error.message || 'No se pudo actualizar el mensaje.', 'danger');
+                  return;
+                }
               }
               setMessages((prev) =>
                 prev.map((m) => (m.id === msg.id ? { ...m, status, adminNotes } : m))
@@ -442,10 +380,14 @@ export default function AdminConsole({
             }}
             onDelete={async (msg) => {
               if (!session.isPreview && msg.id) {
-                await getAdminDataClient().models.ContactMessage.delete(
-                  { id: msg.id },
-                  { authMode: 'userPool' }
-                );
+                const { error } = await getBackendClient()
+                  .from('contact_messages')
+                  .delete()
+                  .eq('id', msg.id);
+                if (error) {
+                  notify(error.message || 'No se pudo eliminar el mensaje.', 'danger');
+                  return;
+                }
               }
               setMessages((prev) => prev.filter((m) => m.id !== msg.id));
               notify('Mensaje eliminado.');
@@ -470,47 +412,31 @@ export default function AdminConsole({
                 notify('Proyecto guardado en vista previa local.');
                 return;
               }
-              const client = getAdminDataClient();
-              const payload = {
-                slug: project.slug,
-                sortOrder: project.sortOrder,
-                category: project.category,
-                year: project.year,
-                titleEs: project.titleEs,
-                titleEn: project.titleEn,
-                summaryEs: project.summaryEs,
-                summaryEn: project.summaryEn,
-                challengeEs: project.challengeEs,
-                challengeEn: project.challengeEn,
-                architectureEs: project.architectureEs,
-                architectureEn: project.architectureEn,
-                impactEs: project.impactEs,
-                impactEn: project.impactEn,
-                tags: project.tags,
-                coverImagePath: project.coverImagePath,
-                repoUrl: project.repoUrl || undefined,
-                liveUrl: project.liveUrl || undefined,
-                featured: project.featured,
-                published: project.published,
-              };
-              if (project.id) {
-                await client.models.ProjectItem.update(
-                  { id: project.id, ...payload },
-                  { authMode: 'userPool' }
-                );
-              } else {
-                await client.models.ProjectItem.create(payload, { authMode: 'userPool' });
+              try {
+                const client = getBackendClient();
+                const row = projectToRow(project);
+                const res = project.id
+                  ? await client.from('project_items').update(row).eq('id', project.id)
+                  : await client.from('project_items').insert(row);
+                throwIfError(res.error, 'No se pudo guardar el proyecto en PostgreSQL 17.');
+                await revalidatePortfolioAction();
+                await loadLiveRecords();
+                notify('Proyecto guardado y caché revalidada.');
+              } catch (error) {
+                notify(error instanceof Error ? error.message : 'Error guardando proyecto.', 'danger');
+                throw error;
               }
-              await revalidatePortfolioAction();
-              await loadLiveRecords();
-              notify('Proyecto guardado y caché revalidada.');
             }}
             onDelete={async (project) => {
               if (!session.isPreview && project.id) {
-                await getAdminDataClient().models.ProjectItem.delete(
-                  { id: project.id },
-                  { authMode: 'userPool' }
-                );
+                const { error } = await getBackendClient()
+                  .from('project_items')
+                  .delete()
+                  .eq('id', project.id);
+                if (error) {
+                  notify(error.message || 'No se pudo eliminar el proyecto.', 'danger');
+                  return;
+                }
                 await revalidatePortfolioAction();
                 await loadLiveRecords();
               } else {
@@ -536,37 +462,31 @@ export default function AdminConsole({
                 notify('Servicio guardado en vista previa local.');
                 return;
               }
-              const client = getAdminDataClient();
-              const payload = {
-                slug: service.slug,
-                sortOrder: service.sortOrder,
-                iconKey: service.iconKey,
-                titleEs: service.titleEs,
-                titleEn: service.titleEn,
-                descriptionEs: service.descriptionEs,
-                descriptionEn: service.descriptionEn,
-                highlightsEs: service.highlightsEs,
-                highlightsEn: service.highlightsEn,
-                published: service.published,
-              };
-              if (service.id) {
-                await client.models.ServiceItem.update(
-                  { id: service.id, ...payload },
-                  { authMode: 'userPool' }
-                );
-              } else {
-                await client.models.ServiceItem.create(payload, { authMode: 'userPool' });
+              try {
+                const client = getBackendClient();
+                const row = serviceToRow(service);
+                const res = service.id
+                  ? await client.from('service_items').update(row).eq('id', service.id)
+                  : await client.from('service_items').insert(row);
+                throwIfError(res.error, 'No se pudo guardar el servicio en PostgreSQL 17.');
+                await revalidatePortfolioAction();
+                await loadLiveRecords();
+                notify('Servicio guardado y caché revalidada.');
+              } catch (error) {
+                notify(error instanceof Error ? error.message : 'Error guardando servicio.', 'danger');
+                throw error;
               }
-              await revalidatePortfolioAction();
-              await loadLiveRecords();
-              notify('Servicio guardado y caché revalidada.');
             }}
             onDelete={async (service) => {
               if (!session.isPreview && service.id) {
-                await getAdminDataClient().models.ServiceItem.delete(
-                  { id: service.id },
-                  { authMode: 'userPool' }
-                );
+                const { error } = await getBackendClient()
+                  .from('service_items')
+                  .delete()
+                  .eq('id', service.id);
+                if (error) {
+                  notify(error.message || 'No se pudo eliminar el servicio.', 'danger');
+                  return;
+                }
                 await revalidatePortfolioAction();
                 await loadLiveRecords();
               } else {
@@ -592,32 +512,31 @@ export default function AdminConsole({
                 notify('Experiencia guardada en vista previa.');
                 return;
               }
-              const client = getAdminDataClient();
-              const payload = {
-                sortOrder: item.sortOrder,
-                roleEs: item.roleEs,
-                roleEn: item.roleEn,
-                organization: item.organization,
-                location: item.location,
-                periodEs: item.periodEs,
-                periodEn: item.periodEn,
-                bulletsEs: item.bulletsEs,
-                bulletsEn: item.bulletsEn,
-                current: item.current,
-                published: item.published,
-              };
-              if (item.id) {
-                await client.models.ExperienceItem.update({ id: item.id, ...payload }, { authMode: 'userPool' });
-              } else {
-                await client.models.ExperienceItem.create(payload, { authMode: 'userPool' });
+              try {
+                const client = getBackendClient();
+                const row = experienceToRow(item);
+                const res = item.id
+                  ? await client.from('experience_items').update(row).eq('id', item.id)
+                  : await client.from('experience_items').insert(row);
+                throwIfError(res.error, 'No se pudo guardar la experiencia.');
+                await revalidatePortfolioAction();
+                await loadLiveRecords();
+                notify('Experiencia actualizada.');
+              } catch (error) {
+                notify(error instanceof Error ? error.message : 'Error guardando experiencia.', 'danger');
+                throw error;
               }
-              await revalidatePortfolioAction();
-              await loadLiveRecords();
-              notify('Experiencia actualizada.');
             }}
             onDeleteExperience={async (item) => {
               if (!session.isPreview && item.id) {
-                await getAdminDataClient().models.ExperienceItem.delete({ id: item.id }, { authMode: 'userPool' });
+                const { error } = await getBackendClient()
+                  .from('experience_items')
+                  .delete()
+                  .eq('id', item.id);
+                if (error) {
+                  notify(error.message || 'No se pudo eliminar la experiencia.', 'danger');
+                  return;
+                }
                 await revalidatePortfolioAction();
                 await loadLiveRecords();
               } else {
@@ -636,30 +555,31 @@ export default function AdminConsole({
                 notify('Educación guardada en vista previa.');
                 return;
               }
-              const client = getAdminDataClient();
-              const payload = {
-                sortOrder: item.sortOrder,
-                degreeEs: item.degreeEs,
-                degreeEn: item.degreeEn,
-                institution: item.institution,
-                yearEs: item.yearEs,
-                yearEn: item.yearEn,
-                distinctionEs: item.distinctionEs || undefined,
-                distinctionEn: item.distinctionEn || undefined,
-                published: item.published,
-              };
-              if (item.id) {
-                await client.models.EducationItem.update({ id: item.id, ...payload }, { authMode: 'userPool' });
-              } else {
-                await client.models.EducationItem.create(payload, { authMode: 'userPool' });
+              try {
+                const client = getBackendClient();
+                const row = educationToRow(item);
+                const res = item.id
+                  ? await client.from('education_items').update(row).eq('id', item.id)
+                  : await client.from('education_items').insert(row);
+                throwIfError(res.error, 'No se pudo guardar la educación.');
+                await revalidatePortfolioAction();
+                await loadLiveRecords();
+                notify('Educación actualizada.');
+              } catch (error) {
+                notify(error instanceof Error ? error.message : 'Error guardando educación.', 'danger');
+                throw error;
               }
-              await revalidatePortfolioAction();
-              await loadLiveRecords();
-              notify('Educación actualizada.');
             }}
             onDeleteEducation={async (item) => {
               if (!session.isPreview && item.id) {
-                await getAdminDataClient().models.EducationItem.delete({ id: item.id }, { authMode: 'userPool' });
+                const { error } = await getBackendClient()
+                  .from('education_items')
+                  .delete()
+                  .eq('id', item.id);
+                if (error) {
+                  notify(error.message || 'No se pudo eliminar la educación.', 'danger');
+                  return;
+                }
                 await revalidatePortfolioAction();
                 await loadLiveRecords();
               } else {
@@ -681,38 +601,20 @@ export default function AdminConsole({
                 notify('Perfil guardado en vista previa local.');
                 return;
               }
-              const client = getAdminDataClient();
-              const payload = {
-                profileKey: updated.profileKey || 'primary',
-                fullName: updated.fullName,
-                headlineEs: updated.headlineEs,
-                headlineEn: updated.headlineEn,
-                subheadlineEs: updated.subheadlineEs,
-                subheadlineEn: updated.subheadlineEn,
-                bioEs: updated.bioEs,
-                bioEn: updated.bioEn,
-                locationEs: updated.locationEs,
-                locationEn: updated.locationEn,
-                email: updated.email,
-                githubUrl: updated.githubUrl,
-                linkedinUrl: updated.linkedinUrl,
-                domain: updated.domain,
-                availabilityEs: updated.availabilityEs,
-                availabilityEn: updated.availabilityEn,
-                currentRoleEs: updated.currentRoleEs,
-                currentRoleEn: updated.currentRoleEn,
-                cvStoragePath: updated.cvStoragePath || undefined,
-                cvFileName: updated.cvFileName || undefined,
-                avatarStoragePath: updated.avatarStoragePath || undefined,
-              };
-              if (updated.id) {
-                await client.models.SiteProfile.update({ id: updated.id, ...payload }, { authMode: 'userPool' });
-              } else {
-                await client.models.SiteProfile.create(payload, { authMode: 'userPool' });
+              try {
+                const client = getBackendClient();
+                const row = profileToRow(updated);
+                const res = updated.id
+                  ? await client.from('site_profile').update(row).eq('id', updated.id)
+                  : await client.from('site_profile').insert(row);
+                throwIfError(res.error, 'No se pudo guardar el perfil en PostgreSQL 17.');
+                await revalidatePortfolioAction();
+                await loadLiveRecords();
+                notify('Perfil guardado y caché revalidada.');
+              } catch (error) {
+                notify(error instanceof Error ? error.message : 'Error guardando perfil.', 'danger');
+                throw error;
               }
-              await revalidatePortfolioAction();
-              await loadLiveRecords();
-              notify('Perfil guardado y caché revalidada.');
             }}
           />
         )}

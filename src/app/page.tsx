@@ -1,5 +1,5 @@
-import { getPortfolioData } from '@/lib/amplify-server';
-import { isAmplifyConfigured } from '@/lib/amplify-config';
+import { isBackendConfigured } from '@/lib/backend-config';
+import { getPortfolioData } from '@/lib/backend-server';
 import PortfolioShell from '@/components/PortfolioShell';
 
 export const revalidate = 300;
@@ -27,7 +27,7 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <PortfolioShell initialData={data} isAmplifyLive={isAmplifyConfigured} />
+      <PortfolioShell initialData={data} isAmplifyLive={isBackendConfigured} />
     </>
   );
 }

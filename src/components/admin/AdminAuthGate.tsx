@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { confirmSignIn, fetchAuthSession, getCurrentUser, signIn, signOut } from 'aws-amplify/auth';
-import { ArrowLeft, KeyRound, Lock, ShieldAlert, Terminal } from 'lucide-react';
+import { ArrowLeft, Lock, Terminal } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
-import { ensureClientAmplifyConfigured } from '@/lib/amplify-client';
+import { getBackendClient } from '@/lib/backend-client';
 
 interface AdminSessionInfo {
   email: string;
@@ -21,28 +20,23 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
   const [checking, setChecking] = useState(isAmplifyLive);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [needsNewPassword, setNeedsNewPassword] = useState(false);
-  const [missingGroupUser, setMissingGroupUser] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   const verifyAdminSession = async () => {
-    const user = await getCurrentUser();
-    const session = await fetchAuthSession();
-    const rawGroups = session.tokens?.accessToken?.payload?.['cognito:groups'];
-    const groups = Array.isArray(rawGroups) ? rawGroups.map(String) : [];
-
-    const displayEmail =
-      String(session.tokens?.idToken?.payload?.email ?? '') || user.signInDetails?.loginId || user.username;
-
-    if (!groups.includes('Admins')) {
-      setMissingGroupUser(displayEmail);
-      return;
+    const client = getBackendClient();
+    const { data, error: sessionError } = await client.auth.getSession();
+    if (sessionError) {
+      throw new Error(sessionError.message || 'No se pudo verificar la sesión.');
     }
 
-    setMissingGroupUser(null);
-    onAuthenticated({ email: displayEmail, isPreview: false });
+    const userEmail = data.session?.user?.email;
+    if (!userEmail) {
+      return false;
+    }
+
+    onAuthenticated({ email: userEmail, isPreview: false });
+    return true;
   };
 
   useEffect(() => {
@@ -51,7 +45,6 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
       return;
     }
 
-    ensureClientAmplifyConfigured();
     let active = true;
 
     verifyAdminSession()
@@ -74,53 +67,26 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
     setSubmitting(true);
 
     try {
-      const result = await signIn({
-        username: email.trim(),
+      const client = getBackendClient();
+      const { error: signInError } = await client.auth.signIn.email({
+        email: email.trim(),
         password,
       });
 
-      if (result.nextStep.signInStep === 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED') {
-        setNeedsNewPassword(true);
+      if (signInError) {
+        setError(signInError.message || 'Credenciales inválidas o error al iniciar sesión.');
         return;
       }
 
-      if (result.isSignedIn) {
-        await verifyAdminSession();
-      } else {
-        setError(`Paso adicional requerido por Cognito: ${result.nextStep.signInStep}`);
+      const ok = await verifyAdminSession();
+      if (!ok) {
+        setError('La sesión se creó, pero no se encontró un usuario activo.');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al iniciar sesión con Cognito.');
+      setError(err instanceof Error ? err.message : 'Error al iniciar sesión con Amplify Auth.');
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleConfirmNewPassword = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setError('');
-    setSubmitting(true);
-
-    try {
-      const result = await confirmSignIn({ challengeResponse: newPassword });
-      if (result.isSignedIn) {
-        setNeedsNewPassword(false);
-        await verifyAdminSession();
-      } else {
-        setError(`Paso adicional requerido: ${result.nextStep.signInStep}`);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo actualizar la contraseña.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleSignOutNonAdmin = async () => {
-    await signOut();
-    setMissingGroupUser(null);
-    setPassword('');
-    setNewPassword('');
   };
 
   if (checking) {
@@ -128,7 +94,7 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
       <div className="admin-auth-wrap">
         <div className="admin-auth-card" style={{ textAlign: 'center' }}>
           <p className="mono" style={{ color: 'var(--text-secondary)', margin: 0 }}>
-            Verificando sesión Cognito...
+            Verificando sesión Amplify Auth...
           </p>
         </div>
       </div>
@@ -156,11 +122,12 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
 
           <div>
             <h1 style={{ margin: 0, fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
-              Consola Admin · Amplify Gen 2
+              Consola Admin · Amplify Gen 3
             </h1>
             <p style={{ margin: '10px 0 0', color: 'var(--text-secondary)', fontSize: '0.93rem' }}>
-              Este entorno aún no tiene un <code className="mono">amplify_outputs.json</code> desplegado.
-              Para habilitar Cognito Auth, DynamoDB y S3 en vivo ejecuta:
+              Este entorno aún no tiene configuradas <code className="mono">AMPLIFY_BACKEND_URL</code> ni{' '}
+              <code className="mono">AMPLIFY_BACKEND_PUBLISHABLE_KEY</code>. Para probar el backend local
+              con PostgreSQL 17 y Better Auth ejecuta:
             </p>
           </div>
 
@@ -175,12 +142,13 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
               color: 'var(--accent)',
             }}
           >
-            npx ampx sandbox
+            aws amplifygen3 local run
           </div>
 
           <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-            O conecta la rama <code className="mono">redesign/amplify-nextjs</code> en AWS Amplify Console,
-            crea tu usuario en Cognito y asígnalo al grupo <code className="mono">Admins</code>.
+            O conecta la rama <code className="mono">redesign/amplify-nextjs</code> en AWS Amplify Console
+            y crea tu usuario administrador en <strong>Authentication</strong> (el registro público está
+            deshabilitado).
           </p>
 
           <button
@@ -190,30 +158,6 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
             onClick={() => onAuthenticated({ email: 'preview@lopezsanty.com', isPreview: true })}
           >
             Explorar consola en modo vista previa local
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (missingGroupUser) {
-    return (
-      <div className="admin-auth-wrap">
-        <div className="admin-auth-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--warn)' }}>
-            <ShieldAlert size={22} />
-            <strong>Permisos insuficientes</strong>
-          </div>
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.93rem' }}>
-            Iniciaste sesión como <strong className="mono">{missingGroupUser}</strong>, pero tu usuario no
-            pertenece al grupo Cognito <code className="mono">Admins</code>.
-          </p>
-          <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-            En AWS Console → Cognito → User Pool → Groups → <strong>Admins</strong>, agrega este usuario y
-            vuelve a iniciar sesión.
-          </p>
-          <button type="button" className="btn btn-secondary" onClick={handleSignOutNonAdmin}>
-            Cerrar sesión
           </button>
         </div>
       </div>
@@ -230,7 +174,7 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span className="status-badge live">
             <Lock size={12} />
-            COGNITO AUTH
+            AMPLIFY AUTH
           </span>
           <Link href="/" className="text-link-btn" style={{ fontSize: '0.82rem' }}>
             <ArrowLeft size={14} />
@@ -240,70 +184,47 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
 
         <div>
           <h1 style={{ margin: 0, fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
-            {needsNewPassword ? 'Define tu nueva contraseña' : 'Acceso de Administrador'}
+            Acceso de Administrador
           </h1>
           <p style={{ margin: '8px 0 0', color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
-            {needsNewPassword
-              ? 'Cognito requiere reemplazar la contraseña temporal en tu primer ingreso.'
-              : 'Solo usuarios del grupo Admins pueden editar contenido y archivos en S3.'}
+            Inicia sesión con tu cuenta creada en Amplify Console → Authentication. El registro público
+            está deshabilitado.
           </p>
         </div>
 
         {error && <div className="alert alert-danger">{error}</div>}
 
-        {needsNewPassword ? (
-          <form onSubmit={handleConfirmNewPassword} className="form-grid">
-            <div className="field">
-              <label htmlFor="admin-new-password">Nueva contraseña</label>
-              <input
-                id="admin-new-password"
-                type="password"
-                className="input"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                placeholder="Mínimo 8 caracteres (mayúsculas, número y símbolo)"
-              />
-            </div>
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              <KeyRound size={15} />
-              {submitting ? 'Actualizando...' : 'Confirmar y entrar'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleSignIn} className="form-grid">
-            <div className="field">
-              <label htmlFor="admin-email">Correo electrónico</label>
-              <input
-                id="admin-email"
-                type="email"
-                className="input"
-                required
-                autoComplete="username"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="slopez@lopezsanty.com"
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="admin-password">Contraseña</label>
-              <input
-                id="admin-password"
-                type="password"
-                className="input"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </div>
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              <Lock size={15} />
-              {submitting ? 'Verificando...' : 'Iniciar sesión'}
-            </button>
-          </form>
-        )}
+        <form onSubmit={handleSignIn} className="form-grid">
+          <div className="field">
+            <label htmlFor="admin-email">Correo electrónico</label>
+            <input
+              id="admin-email"
+              type="email"
+              className="input"
+              required
+              autoComplete="username"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="slopez@lopezsanty.com"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="admin-password">Contraseña</label>
+            <input
+              id="admin-password"
+              type="password"
+              className="input"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </div>
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
+            <Lock size={15} />
+            {submitting ? 'Verificando...' : 'Iniciar sesión'}
+          </button>
+        </form>
       </div>
     </div>
   );

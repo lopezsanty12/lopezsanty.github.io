@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ImagePlus, Plus, Save, Trash2 } from 'lucide-react';
-import { uploadPortfolioAsset } from '@/lib/amplify-client';
+import { uploadPortfolioAsset } from '@/lib/backend-client';
 import type { ProjectCategory, ProjectData } from '@/lib/types';
 
 interface ProjectsTabProps {
@@ -74,7 +74,7 @@ export default function ProjectsTab({
     if (!file) return;
 
     if (isPreview || !isStorageLive) {
-      setUploadMsg('S3 se activará al desplegar Amplify Gen 2. En vista previa puedes usar una ruta local o URL.');
+      setUploadMsg('S3 se activa al conectar un bucket en Amplify Console → Integrations → Amazon S3 (BUCKET_NAME). Mientras tanto puedes usar una ruta local o URL.');
       return;
     }
 

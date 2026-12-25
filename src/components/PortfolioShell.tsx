@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { isS3StoragePath, resolveAssetUrl } from '@/lib/amplify-client';
+import { isS3StoragePath, resolveAssetUrl } from '@/lib/backend-client';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import type { Locale, PortfolioData, ProjectData, Theme } from '@/lib/types';
 import ContactSection from './ContactSection';

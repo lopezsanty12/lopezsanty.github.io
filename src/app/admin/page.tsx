@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { isAmplifyConfigured, isStorageConfigured } from '@/lib/amplify-config';
+import { isBackendConfigured } from '@/lib/backend-config';
+import { isS3IntegrationConfigured } from '@/lib/backend-server';
 import { SEED_PORTFOLIO_DATA } from '@/lib/seed-data';
 import AdminConsole from '@/components/admin/AdminConsole';
 
@@ -11,12 +12,14 @@ export const metadata: Metadata = {
   },
 };
 
+export const dynamic = 'force-dynamic';
+
 export default function AdminPage() {
   return (
     <AdminConsole
       initialSeed={SEED_PORTFOLIO_DATA}
-      isAmplifyLive={isAmplifyConfigured}
-      isStorageLive={isStorageConfigured}
+      isAmplifyLive={isBackendConfigured}
+      isStorageLive={isS3IntegrationConfigured()}
     />
   );
 }

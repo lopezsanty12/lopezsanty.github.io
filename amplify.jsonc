@@ -1,0 +1,31 @@
+{
+  "name": "lopezsanty",
+  "env": {
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "Santiago López",
+          "emailAndPassword": {
+            "enabled": true,
+            "disableSignUp": true
+          }
+        }
+      }
+    },
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm install",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "Santiago López",
+      "emailAndPassword": {
+        "enabled": true,
+        "disableSignUp": true
+      }
+    }
+  }
+}
