@@ -30,45 +30,43 @@ export function getServerBackendClient() {
 }
 
 /**
- * Verifies that an incoming request carries a valid authenticated Better Auth session.
- * Used by server-side S3 write/delete API routes.
+ * Verifies a Better Auth Bearer JWT by querying an authenticated-only table under RLS.
  */
-export async function verifyAdminRequest(request: Request): Promise<boolean> {
+export async function verifyAdminToken(token: string): Promise<boolean> {
   if (!isBackendConfigured) {
     return false;
   }
-  const cookieHeader = request.headers.get('cookie') ?? '';
-  const authHeader = request.headers.get('authorization') ?? '';
-  if (!cookieHeader && !authHeader) {
+  const cleanToken = token.trim();
+  if (!cleanToken) {
     return false;
   }
-
   try {
-    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
-    if (bearerMatch) {
-      const token = bearerMatch[1].trim();
-      if (token) {
-        const authedClient = createClient(BACKEND_URL, BACKEND_PUBLISHABLE_KEY, {
-          webTokenProvider: () => token,
-        });
-        // Only `authenticated` has SELECT grant + RLS on contact_messages (`anon` is INSERT-only).
-        const { error } = await authedClient.from('contact_messages').select('id').limit(1);
-        return !error;
-      }
-    }
+    const authedClient = createClient(BACKEND_URL, BACKEND_PUBLISHABLE_KEY, {
+      webTokenProvider: () => cleanToken,
+    });
+    // Only `authenticated` has SELECT grant + RLS on contact_messages (`anon` is INSERT-only).
+    const { error } = await authedClient.from('contact_messages').select('id').limit(1);
+    return !error;
+  } catch (error) {
+    console.warn('[backend-server] Admin token verification failed:', error);
+    return false;
+  }
+}
 
-    if (!cookieHeader) {
-      return false;
-    }
-
-    const headers: Record<string, string> = {
-      apikey: BACKEND_PUBLISHABLE_KEY,
-      cookie: cookieHeader,
-    };
-
+/**
+ * Verifies a Better Auth session cookie header against the Amplify Gen 3 auth endpoint.
+ */
+export async function verifyAdminCookieHeader(cookieHeader: string): Promise<boolean> {
+  if (!isBackendConfigured || !cookieHeader) {
+    return false;
+  }
+  try {
     const response = await fetch(`${BACKEND_URL}/auth/get-session`, {
       method: 'GET',
-      headers,
+      headers: {
+        apikey: BACKEND_PUBLISHABLE_KEY,
+        cookie: cookieHeader,
+      },
       cache: 'no-store',
     });
 
@@ -83,9 +81,34 @@ export async function verifyAdminRequest(request: Request): Promise<boolean> {
 
     return Boolean(payload?.session?.user || payload?.user);
   } catch (error) {
-    console.warn('[backend-server] Admin session verification failed:', error);
+    console.warn('[backend-server] Admin cookie verification failed:', error);
     return false;
   }
+}
+
+/**
+ * Verifies that an incoming request carries a valid authenticated Better Auth session.
+ * Used by server-side S3 write/delete API routes.
+ */
+export async function verifyAdminRequest(request: Request): Promise<boolean> {
+  if (!isBackendConfigured) {
+    return false;
+  }
+  const cookieHeader = request.headers.get('cookie') ?? '';
+  const authHeader = request.headers.get('authorization') ?? '';
+  if (!cookieHeader && !authHeader) {
+    return false;
+  }
+
+  const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (bearerMatch) {
+    const tokenOk = await verifyAdminToken(bearerMatch[1]);
+    if (tokenOk) {
+      return true;
+    }
+  }
+
+  return verifyAdminCookieHeader(cookieHeader);
 }
 
 /**
@@ -152,7 +175,10 @@ export async function getPortfolioData(): Promise<PortfolioData> {
         : SEED_PORTFOLIO_DATA.skillCategories;
 
     const hasLiveRecords = Boolean(
-      profileRows.length > 0 || serviceRows.length > 0 || projectRows.length > 0 || expRows.length > 0
+      profileRows.length > 0 ||
+      serviceRows.length > 0 ||
+      projectRows.length > 0 ||
+      expRows.length > 0
     );
 
     return {

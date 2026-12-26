@@ -42,7 +42,10 @@ export default function Navbar({
           <span className="brand-wordmark">Santiago López</span>
         </a>
 
-        <nav className="nav-links" aria-label={locale === 'es' ? 'Navegación principal' : 'Primary navigation'}>
+        <nav
+          className="nav-links"
+          aria-label={locale === 'es' ? 'Navegación principal' : 'Primary navigation'}
+        >
           {links.map((item) => (
             <a key={item.href} href={item.href} className="nav-link">
               {item.label}

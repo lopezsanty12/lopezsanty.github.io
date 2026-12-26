@@ -5,12 +5,15 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileUp,
   KeyRound,
   Save,
   ShieldCheck,
   ShieldOff,
   Trash2,
+  UserCircle,
 } from 'lucide-react';
 import {
   getBackendClient,
@@ -18,6 +21,7 @@ import {
   resolveAssetUrl,
   uploadPortfolioAsset,
 } from '@/lib/backend-client';
+import { MAX_UPLOAD_BYTES, evaluatePasswordStrength, sanitizeHttpUrl } from '@/lib/security';
 import type { SiteProfileData } from '@/lib/types';
 
 interface ProfileTabProps {
@@ -25,6 +29,7 @@ interface ProfileTabProps {
   isAmplifyLive: boolean;
   isStorageLive: boolean;
   isPreview: boolean;
+  onTwoFactorChange?: (enabled: boolean) => void;
   onSave: (profile: SiteProfileData) => Promise<void>;
 }
 
@@ -41,17 +46,21 @@ export default function ProfileTab({
   isAmplifyLive,
   isStorageLive,
   isPreview,
+  onTwoFactorChange,
   onSave,
 }: ProfileTabProps) {
+  const [subTab, setSubTab] = useState<'profile' | 'security'>('profile');
   const [draft, setDraft] = useState<SiteProfileData>(profile);
   const [uploadPct, setUploadPct] = useState(0);
   const [cvFeedback, setCvFeedback] = useState('');
   const [cvPreviewUrl, setCvPreviewUrl] = useState('');
+  const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
 
   // Two-factor (TOTP) state
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [tfaPassword, setTfaPassword] = useState('');
+  const [showTfaPassword, setShowTfaPassword] = useState(false);
   const [tfaSetupUri, setTfaSetupUri] = useState('');
   const [tfaQrDataUrl, setTfaQrDataUrl] = useState('');
   const [tfaBackupCodes, setTfaBackupCodes] = useState<string[]>([]);
@@ -60,15 +69,20 @@ export default function ProfileTab({
   const [tfaMsg, setTfaMsg] = useState('');
   const [tfaKind, setTfaKind] = useState<'ok' | 'danger'>('ok');
   const [copiedCodes, setCopiedCodes] = useState(false);
+  const [copiedSecret, setCopiedSecret] = useState(false);
 
   // Change password state
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
   const [revokeOtherSessions, setRevokeOtherSessions] = useState(true);
   const [pwBusy, setPwBusy] = useState(false);
   const [pwMsg, setPwMsg] = useState('');
   const [pwKind, setPwKind] = useState<'ok' | 'danger'>('ok');
+
+  const pwStrength = evaluatePasswordStrength(newPassword);
 
   useEffect(() => {
     setDraft(profile);
@@ -84,18 +98,20 @@ export default function ProfileTab({
       try {
         const { data } = await getBackendClient().auth.getSession();
         if (active && data.session?.user) {
-          setTwoFactorEnabled(Boolean(data.session.user.twoFactorEnabled));
+          const enabled = Boolean(data.session.user.twoFactorEnabled);
+          setTwoFactorEnabled(enabled);
+          onTwoFactorChange?.(enabled);
         }
       } catch {
         // Ignore transient session lookup error.
       }
     }
 
-    loadSecurityState();
+    void loadSecurityState();
     return () => {
       active = false;
     };
-  }, [isAmplifyLive, isPreview]);
+  }, [isAmplifyLive, isPreview, onTwoFactorChange]);
 
   const handleCvUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -103,6 +119,11 @@ export default function ProfileTab({
 
     if (file.type !== 'application/pdf') {
       setCvFeedback('Selecciona un archivo PDF válido.');
+      return;
+    }
+
+    if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
+      setCvFeedback('El archivo PDF debe ser mayor a 0 bytes y menor a 6 MB.');
       return;
     }
 
@@ -159,7 +180,9 @@ export default function ProfileTab({
     setTfaMsg('');
     if (isPreview || !isAmplifyLive) {
       setTfaKind('danger');
-      setTfaMsg('La configuración 2FA está disponible únicamente en el entorno conectado a AWS Amplify Gen 3.');
+      setTfaMsg(
+        'La configuración 2FA está disponible únicamente en el entorno conectado a AWS Amplify Gen 3.'
+      );
       return;
     }
     setTfaBusy(true);
@@ -173,19 +196,24 @@ export default function ProfileTab({
         setTfaMsg(error?.message || 'No se pudo iniciar la configuración de 2FA.');
         return;
       }
-      const qrRes = await fetch('/api/qr', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uri: data.totpURI }),
+
+      // Generate the QR strictly in the browser so the TOTP secret never leaves this device.
+      const QRCode = (await import('qrcode')).default;
+      const qrData = await QRCode.toDataURL(data.totpURI, {
+        width: 220,
+        margin: 2,
+        color: { dark: '#10182C', light: '#FFFFFF' },
       });
-      const qrJson = (await qrRes.json()) as { dataUrl?: string; error?: string };
-      const qrData = qrJson.dataUrl ?? '';
+
       setTfaSetupUri(data.totpURI);
       setTfaQrDataUrl(qrData);
       setTfaBackupCodes(data.backupCodes ?? []);
       setTfaPassword('');
+      setShowTfaPassword(false);
       setTfaKind('ok');
-      setTfaMsg('Escanea el código QR, guarda tus 10 códigos de respaldo y confirma con el código de 6 dígitos.');
+      setTfaMsg(
+        'Escanea el código QR, guarda tus 10 códigos de respaldo y confirma con el código de 6 dígitos.'
+      );
     } catch (err) {
       setTfaKind('danger');
       setTfaMsg(err instanceof Error ? err.message : 'Error generando el código QR de 2FA.');
@@ -208,11 +236,14 @@ export default function ProfileTab({
         return;
       }
       setTwoFactorEnabled(true);
+      onTwoFactorChange?.(true);
       setTfaSetupUri('');
       setTfaQrDataUrl('');
       setTfaVerifyCode('');
       setTfaKind('ok');
-      setTfaMsg('Verificación en 2 pasos (TOTP) activada correctamente. Conserva tus códigos de respaldo en un lugar seguro.');
+      setTfaMsg(
+        'Verificación en 2 pasos (TOTP) activada correctamente. Conserva tus códigos de respaldo en un lugar seguro.'
+      );
     } catch (err) {
       setTfaKind('danger');
       setTfaMsg(err instanceof Error ? err.message : 'Error al confirmar 2FA.');
@@ -240,6 +271,7 @@ export default function ProfileTab({
       }
       setTfaBackupCodes(data.backupCodes ?? []);
       setTfaPassword('');
+      setShowTfaPassword(false);
       setCopiedCodes(false);
       setTfaKind('ok');
       setTfaMsg('Se generaron 10 nuevos códigos de respaldo. Los anteriores quedaron invalidados.');
@@ -269,8 +301,10 @@ export default function ProfileTab({
         return;
       }
       setTwoFactorEnabled(false);
+      onTwoFactorChange?.(false);
       setTfaBackupCodes([]);
       setTfaPassword('');
+      setShowTfaPassword(false);
       setTfaKind('ok');
       setTfaMsg('Verificación en 2 pasos desactivada.');
     } catch (err) {
@@ -292,6 +326,16 @@ export default function ProfileTab({
     }
   };
 
+  const handleCopySecret = async (secret: string) => {
+    try {
+      await navigator.clipboard.writeText(secret);
+      setCopiedSecret(true);
+      setTimeout(() => setCopiedSecret(false), 2500);
+    } catch {
+      setCopiedSecret(false);
+    }
+  };
+
   const handleChangePassword = async (event: React.FormEvent) => {
     event.preventDefault();
     setPwMsg('');
@@ -308,7 +352,9 @@ export default function ProfileTab({
     }
     if (isPreview || !isAmplifyLive) {
       setPwKind('danger');
-      setPwMsg('El cambio de contraseña solo funciona en el entorno conectado a AWS Amplify Gen 3.');
+      setPwMsg(
+        'El cambio de contraseña solo funciona en el entorno conectado a AWS Amplify Gen 3.'
+      );
       return;
     }
 
@@ -327,6 +373,8 @@ export default function ProfileTab({
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setShowCurrentPw(false);
+      setShowNewPw(false);
       setPwKind('ok');
       setPwMsg(
         revokeOtherSessions
@@ -344,461 +392,676 @@ export default function ProfileTab({
   const manualSecret = tfaSetupUri ? extractTotpSecret(tfaSetupUri) : '';
 
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
-      <div className="admin-panel">
-        <form
-          className="form-grid"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            setBusy(true);
-            try {
-              await onSave(draft);
-            } finally {
-              setBusy(false);
-            }
-          }}
+    <div style={{ display: 'grid', gap: 16 }}>
+      <div className="admin-subtabs" role="tablist" aria-label="Secciones de perfil y seguridad">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'profile'}
+          className={`admin-subtab-btn ${subTab === 'profile' ? 'active' : ''}`}
+          onClick={() => setSubTab('profile')}
         >
-          <div className="upload-box">
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-              <div>
-                <strong style={{ fontSize: '0.94rem', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+          <UserCircle size={16} />
+          Perfil y CV
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'security'}
+          className={`admin-subtab-btn ${subTab === 'security' ? 'active' : ''}`}
+          onClick={() => setSubTab('security')}
+        >
+          <ShieldCheck size={16} />
+          Seguridad y 2FA
+        </button>
+      </div>
+
+      {subTab === 'profile' ? (
+        <div className="admin-panel">
+          <form
+            className="form-grid"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setFormError('');
+              const githubUrl = draft.githubUrl.trim();
+              const linkedinUrl = draft.linkedinUrl.trim();
+              if (githubUrl && !sanitizeHttpUrl(githubUrl)) {
+                setFormError('GitHub URL inválida. Debe iniciar con https:// o http://.');
+                return;
+              }
+              if (linkedinUrl && !sanitizeHttpUrl(linkedinUrl)) {
+                setFormError('LinkedIn URL inválida. Debe iniciar con https:// o http://.');
+                return;
+              }
+              setBusy(true);
+              try {
+                await onSave({
+                  ...draft,
+                  githubUrl: githubUrl ? sanitizeHttpUrl(githubUrl) : '',
+                  linkedinUrl: linkedinUrl ? sanitizeHttpUrl(linkedinUrl) : '',
+                });
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {formError && <div className="alert alert-danger">{formError}</div>}
+
+            <div className="upload-box">
+              <div style={{ display: 'grid', gap: 8 }}>
+                <strong
+                  style={{
+                    fontSize: '0.94rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 7,
+                  }}
+                >
                   <FileUp size={16} style={{ color: 'var(--accent)' }} />
-                  CV en PDF opcional · Almacenado en Amazon S3
+                  CV en PDF opcional · Amazon S3 (máx. 6 MB)
                 </strong>
-                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                   Ruta actual:{' '}
-                  <code className="mono">
-                    {draft.cvStoragePath || 'sin subir (botón de descarga oculto en el sitio público)'}
+                  <code className="mono" style={{ wordBreak: 'break-all' }}>
+                    {draft.cvStoragePath || 'sin subir (descarga oculta en el sitio público)'}
                   </code>
                 </p>
+                <input type="file" accept="application/pdf" onChange={handleCvUpload} />
               </div>
-              <input type="file" accept="application/pdf" onChange={handleCvUpload} />
-            </div>
 
-            {uploadPct > 0 && uploadPct < 100 && (
-              <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${uploadPct}%` }} />
-              </div>
-            )}
+              {uploadPct > 0 && uploadPct < 100 && (
+                <div className="progress-bar">
+                  <div className="progress-fill" style={{ width: `${uploadPct}%` }} />
+                </div>
+              )}
 
-            {cvFeedback && <span style={{ fontSize: '0.82rem', color: 'var(--accent)' }}>{cvFeedback}</span>}
+              {cvFeedback && (
+                <span style={{ fontSize: '0.82rem', color: 'var(--accent)' }}>{cvFeedback}</span>
+              )}
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               {draft.cvStoragePath && (
-                <>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={async () => {
                       const url = cvPreviewUrl || (await resolveAssetUrl(draft.cvStoragePath));
-                      if (url) {
-                        setCvPreviewUrl(url);
-                        window.open(url, '_blank', 'noopener,noreferrer');
+                      const safeUrl = sanitizeHttpUrl(url);
+                      if (safeUrl) {
+                        setCvPreviewUrl(safeUrl);
+                        window.open(safeUrl, '_blank', 'noopener,noreferrer');
                       }
                     }}
                   >
                     <ExternalLink size={14} />
                     Abrir PDF desde S3
                   </button>
-                  <button type="button" className="btn btn-danger btn-sm" onClick={handleRemoveCv} disabled={busy}>
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={handleRemoveCv}
+                    disabled={busy}
+                  >
                     <Trash2 size={14} />
                     Quitar CV
                   </button>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="form-row-2">
-            <div className="field">
-              <label>Nombre completo</label>
-              <input
-                className="input"
-                required
-                value={draft.fullName}
-                onChange={(e) => setDraft({ ...draft, fullName: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label>Correo público</label>
-              <input
-                type="email"
-                className="input mono"
-                required
-                value={draft.email}
-                onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="form-row-2">
-            <div className="field">
-              <label>Titular (ES)</label>
-              <input
-                className="input"
-                required
-                value={draft.headlineEs}
-                onChange={(e) => setDraft({ ...draft, headlineEs: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label>Headline (EN)</label>
-              <input
-                className="input"
-                required
-                value={draft.headlineEn}
-                onChange={(e) => setDraft({ ...draft, headlineEn: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="form-row-2">
-            <div className="field">
-              <label>Subtítulo Hero (ES)</label>
-              <textarea
-                className="textarea"
-                style={{ minHeight: 84 }}
-                value={draft.subheadlineEs}
-                onChange={(e) => setDraft({ ...draft, subheadlineEs: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label>Hero Subheadline (EN)</label>
-              <textarea
-                className="textarea"
-                style={{ minHeight: 84 }}
-                value={draft.subheadlineEn}
-                onChange={(e) => setDraft({ ...draft, subheadlineEn: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="form-row-2">
-            <div className="field">
-              <label>Biografía (ES)</label>
-              <textarea
-                className="textarea"
-                style={{ minHeight: 110 }}
-                value={draft.bioEs}
-                onChange={(e) => setDraft({ ...draft, bioEs: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label>Bio (EN)</label>
-              <textarea
-                className="textarea"
-                style={{ minHeight: 110 }}
-                value={draft.bioEn}
-                onChange={(e) => setDraft({ ...draft, bioEn: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="form-row-2">
-            <div className="field">
-              <label>Rol actual (ES)</label>
-              <input
-                className="input"
-                value={draft.currentRoleEs}
-                onChange={(e) => setDraft({ ...draft, currentRoleEs: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label>Current Role (EN)</label>
-              <input
-                className="input"
-                value={draft.currentRoleEn}
-                onChange={(e) => setDraft({ ...draft, currentRoleEn: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="form-row-2">
-            <div className="field">
-              <label>Disponibilidad (ES)</label>
-              <input
-                className="input"
-                value={draft.availabilityEs}
-                onChange={(e) => setDraft({ ...draft, availabilityEs: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label>Availability (EN)</label>
-              <input
-                className="input"
-                value={draft.availabilityEn}
-                onChange={(e) => setDraft({ ...draft, availabilityEn: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="form-row-2">
-            <div className="field">
-              <label>GitHub URL</label>
-              <input
-                className="input mono"
-                value={draft.githubUrl}
-                onChange={(e) => setDraft({ ...draft, githubUrl: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label>LinkedIn URL</label>
-              <input
-                className="input mono"
-                value={draft.linkedinUrl}
-                onChange={(e) => setDraft({ ...draft, linkedinUrl: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
-              <Save size={14} />
-              Guardar perfil
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Security Panel A: Two-Factor Authentication (TOTP) */}
-      <div className="admin-panel" style={{ display: 'grid', gap: 16 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <ShieldCheck size={18} style={{ color: 'var(--accent)' }} />
-            <h2 style={{ margin: 0, fontSize: '1.08rem' }}>
-              Verificación en 2 pasos (2FA · TOTP)
-            </h2>
-          </div>
-          <span className={`status-badge ${twoFactorEnabled ? 'live' : 'preview'}`}>
-            {twoFactorEnabled ? '2FA ACTIVO' : '2FA INACTIVO'}
-          </span>
-        </div>
-
-        <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-          Protege tu consola administrativa con códigos temporales de 6 dígitos (Google Authenticator,
-          Authy o 1Password) y códigos de respaldo cifrados. El código QR se genera localmente en tu
-          navegador.
-        </p>
-
-        {tfaMsg && (
-          <div className={`alert ${tfaKind === 'danger' ? 'alert-danger' : 'alert-ok'}`}>{tfaMsg}</div>
-        )}
-
-        {tfaQrDataUrl && !twoFactorEnabled && (
-          <div className="qr-preview-box">
-            <div className="qr-preview-media">
-              <img src={tfaQrDataUrl} alt="Código QR para configurar app autenticadora 2FA" width={200} height={200} />
-            </div>
-            <div style={{ display: 'grid', gap: 12 }}>
-              {manualSecret && (
-                <div style={{ display: 'grid', gap: 4 }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                    Clave manual (si no puedes escanear el QR):
-                  </span>
-                  <code
-                    className="mono"
-                    style={{
-                      background: 'var(--surface-inset)',
-                      border: '1px solid var(--border-strong)',
-                      borderRadius: 'var(--radius-sm)',
-                      padding: '8px 10px',
-                      fontSize: '0.82rem',
-                      wordBreak: 'break-all',
-                    }}
-                  >
-                    {manualSecret}
-                  </code>
                 </div>
               )}
+            </div>
 
-              <form onSubmit={handleConfirmTwoFactor} className="form-grid" style={{ maxWidth: 320 }}>
+            <section className="admin-section-card">
+              <h3 className="admin-section-title">Identidad pública</h3>
+              <div className="form-row-2">
                 <div className="field">
-                  <label htmlFor="tfa-confirm-code">Código de 6 dígitos</label>
+                  <label>Nombre completo</label>
                   <input
-                    id="tfa-confirm-code"
-                    type="text"
-                    className="input mono"
+                    className="input"
                     required
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={tfaVerifyCode}
-                    onChange={(e) => setTfaVerifyCode(e.target.value)}
-                    placeholder="123456"
+                    value={draft.fullName}
+                    onChange={(e) => setDraft({ ...draft, fullName: e.target.value })}
                   />
                 </div>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={tfaBusy}>
-                  <ShieldCheck size={14} />
-                  {tfaBusy ? 'Verificando...' : 'Confirmar y activar 2FA'}
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
+                <div className="field">
+                  <label>Correo público</label>
+                  <input
+                    type="email"
+                    className="input mono"
+                    required
+                    value={draft.email}
+                    onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="form-row-2">
+                <div className="field">
+                  <label>GitHub URL (https://)</label>
+                  <input
+                    className="input mono"
+                    value={draft.githubUrl}
+                    onChange={(e) => setDraft({ ...draft, githubUrl: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label>LinkedIn URL (https://)</label>
+                  <input
+                    className="input mono"
+                    value={draft.linkedinUrl}
+                    onChange={(e) => setDraft({ ...draft, linkedinUrl: e.target.value })}
+                  />
+                </div>
+              </div>
+            </section>
 
-        {tfaBackupCodes.length > 0 && (
-          <div style={{ display: 'grid', gap: 10 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <strong style={{ fontSize: '0.88rem' }}>
-                Códigos de respaldo (guárdalos en un lugar seguro; se muestran solo una vez):
-              </strong>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyBackupCodes}>
-                {copiedCodes ? <Check size={14} /> : <Copy size={14} />}
-                {copiedCodes ? 'Copiados' : 'Copiar códigos'}
-              </button>
-            </div>
-            <div className="backup-codes-grid mono">
-              {tfaBackupCodes.map((code) => (
-                <span key={code} className="backup-code-item">
-                  {code}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
+            <section className="admin-section-card">
+              <h3 className="admin-section-title">Contenido · Español</h3>
+              <div className="field">
+                <label>Titular (ES)</label>
+                <input
+                  className="input"
+                  required
+                  value={draft.headlineEs}
+                  onChange={(e) => setDraft({ ...draft, headlineEs: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label>Subtítulo Hero (ES)</label>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 84 }}
+                  value={draft.subheadlineEs}
+                  onChange={(e) => setDraft({ ...draft, subheadlineEs: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label>Biografía (ES)</label>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 110 }}
+                  value={draft.bioEs}
+                  onChange={(e) => setDraft({ ...draft, bioEs: e.target.value })}
+                />
+              </div>
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Rol actual (ES)</label>
+                  <input
+                    className="input"
+                    value={draft.currentRoleEs}
+                    onChange={(e) => setDraft({ ...draft, currentRoleEs: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label>Disponibilidad (ES)</label>
+                  <input
+                    className="input"
+                    value={draft.availabilityEs}
+                    onChange={(e) => setDraft({ ...draft, availabilityEs: e.target.value })}
+                  />
+                </div>
+              </div>
+            </section>
 
-        {!twoFactorEnabled && !tfaQrDataUrl && (
-          <form onSubmit={handleStartTwoFactor} className="form-grid" style={{ maxWidth: 420 }}>
-            <div className="field">
-              <label htmlFor="tfa-enable-password">Confirma tu contraseña actual</label>
-              <input
-                id="tfa-enable-password"
-                type="password"
-                className="input"
-                required
-                autoComplete="current-password"
-                value={tfaPassword}
-                onChange={(e) => setTfaPassword(e.target.value)}
-              />
-            </div>
-            <div>
-              <button type="submit" className="btn btn-primary btn-sm" disabled={tfaBusy}>
-                <ShieldCheck size={14} />
-                {tfaBusy ? 'Preparando QR...' : 'Configurar 2FA (TOTP)'}
+            <section className="admin-section-card">
+              <h3 className="admin-section-title">Content · English</h3>
+              <div className="field">
+                <label>Headline (EN)</label>
+                <input
+                  className="input"
+                  required
+                  value={draft.headlineEn}
+                  onChange={(e) => setDraft({ ...draft, headlineEn: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label>Hero Subheadline (EN)</label>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 84 }}
+                  value={draft.subheadlineEn}
+                  onChange={(e) => setDraft({ ...draft, subheadlineEn: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label>Bio (EN)</label>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 110 }}
+                  value={draft.bioEn}
+                  onChange={(e) => setDraft({ ...draft, bioEn: e.target.value })}
+                />
+              </div>
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Current Role (EN)</label>
+                  <input
+                    className="input"
+                    value={draft.currentRoleEn}
+                    onChange={(e) => setDraft({ ...draft, currentRoleEn: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label>Availability (EN)</label>
+                  <input
+                    className="input"
+                    value={draft.availabilityEn}
+                    onChange={(e) => setDraft({ ...draft, availabilityEn: e.target.value })}
+                  />
+                </div>
+              </div>
+            </section>
+
+            <div className="admin-sticky-actions">
+              <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+                <Save size={15} />
+                Guardar perfil
               </button>
             </div>
           </form>
-        )}
-
-        {twoFactorEnabled && (
-          <div className="form-grid" style={{ maxWidth: 460 }}>
-            <div className="field">
-              <label htmlFor="tfa-manage-password">Contraseña actual (para gestionar 2FA)</label>
-              <input
-                id="tfa-manage-password"
-                type="password"
-                className="input"
-                autoComplete="current-password"
-                value={tfaPassword}
-                onChange={(e) => setTfaPassword(e.target.value)}
-                placeholder="Requerida para regenerar códigos o desactivar"
-              />
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleRegenerateBackupCodes}
-                disabled={tfaBusy}
-              >
-                <KeyRound size={14} />
-                Regenerar códigos de respaldo
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                onClick={handleDisableTwoFactor}
-                disabled={tfaBusy}
-              >
-                <ShieldOff size={14} />
-                Desactivar 2FA
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Security Panel B: Change Password */}
-      <div className="admin-panel" style={{ display: 'grid', gap: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <KeyRound size={18} style={{ color: 'var(--accent)' }} />
-          <h2 style={{ margin: 0, fontSize: '1.08rem' }}>
-            Seguridad de cuenta · Cambiar contraseña
-          </h2>
         </div>
-
-        {pwMsg && (
-          <div className={`alert ${pwKind === 'danger' ? 'alert-danger' : 'alert-ok'}`}>{pwMsg}</div>
-        )}
-
-        <form onSubmit={handleChangePassword} className="form-grid">
-          <div className="field" style={{ maxWidth: 420 }}>
-            <label htmlFor="sec-current-password">Contraseña actual</label>
-            <input
-              id="sec-current-password"
-              type="password"
-              className="input"
-              required
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-            />
-          </div>
-
-          <div className="form-row-2">
-            <div className="field">
-              <label htmlFor="sec-new-password">Nueva contraseña (mínimo 12 caracteres)</label>
-              <input
-                id="sec-new-password"
-                type="password"
-                className="input"
-                required
-                minLength={12}
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-              />
+      ) : (
+        <div style={{ display: 'grid', gap: 16 }}>
+          {/* Security Posture Summary */}
+          <div className="admin-panel" style={{ display: 'grid', gap: 14 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <h2 style={{ margin: 0, fontSize: '1.06rem' }}>Resumen de postura de seguridad</h2>
+              <span className={`status-badge ${twoFactorEnabled ? 'live' : 'preview'}`}>
+                {twoFactorEnabled ? 'PROTECCIÓN ALTA' : '2FA RECOMENDADO'}
+              </span>
             </div>
-            <div className="field">
-              <label htmlFor="sec-confirm-password">Confirmar nueva contraseña</label>
-              <input
-                id="sec-confirm-password"
-                type="password"
-                className="input"
-                required
-                minLength={12}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
+            <div className="sec-posture-grid">
+              <div className={`sec-posture-item ${twoFactorEnabled ? 'ok' : 'warn'}`}>
+                <strong>{twoFactorEnabled ? '2FA TOTP Activo' : '2FA TOTP Pendiente'}</strong>
+                <span>Segundo factor en app autenticadora</span>
+              </div>
+              <div className="sec-posture-item ok">
+                <strong>Registro bloqueado</strong>
+                <span>disableSignUp: true en Amplify</span>
+              </div>
+              <div className="sec-posture-item ok">
+                <strong>Bloqueo por inactividad</strong>
+                <span>Cierre automático a los 30 min</span>
+              </div>
+              <div className="sec-posture-item ok">
+                <strong>QR 100% local</strong>
+                <span>El secreto TOTP no sale del navegador</span>
+              </div>
             </div>
           </div>
 
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              fontSize: '0.88rem',
-              color: 'var(--text-secondary)',
-              cursor: 'pointer',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={revokeOtherSessions}
-              onChange={(e) => setRevokeOtherSessions(e.target.checked)}
-            />
-            Cerrar sesión en otros dispositivos
-          </label>
+          {/* Security Panel A: Two-Factor Authentication (TOTP) */}
+          <div className="admin-panel" style={{ display: 'grid', gap: 16 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ShieldCheck size={18} style={{ color: 'var(--accent)' }} />
+                <h2 style={{ margin: 0, fontSize: '1.06rem' }}>
+                  Verificación en 2 pasos (2FA · TOTP)
+                </h2>
+              </div>
+              <span className={`status-badge ${twoFactorEnabled ? 'live' : 'preview'}`}>
+                {twoFactorEnabled ? '2FA ACTIVO' : '2FA INACTIVO'}
+              </span>
+            </div>
 
-          <div>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={pwBusy}>
-              <KeyRound size={14} />
-              {pwBusy ? 'Actualizando...' : 'Actualizar contraseña'}
-            </button>
+            <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+              Protege tu consola administrativa con códigos temporales de 6 dígitos (Google
+              Authenticator, Authy o 1Password) y códigos de respaldo cifrados. El código QR se
+              genera localmente en tu dispositivo.
+            </p>
+
+            {tfaMsg && (
+              <div className={`alert ${tfaKind === 'danger' ? 'alert-danger' : 'alert-ok'}`}>
+                {tfaMsg}
+              </div>
+            )}
+
+            {tfaQrDataUrl && !twoFactorEnabled && (
+              <div className="qr-preview-box">
+                <div className="qr-preview-media">
+                  <img
+                    src={tfaQrDataUrl}
+                    alt="Código QR para configurar app autenticadora 2FA"
+                    width={200}
+                    height={200}
+                  />
+                </div>
+                <div style={{ display: 'grid', gap: 12 }}>
+                  {manualSecret && (
+                    <div style={{ display: 'grid', gap: 6 }}>
+                      <span
+                        style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}
+                      >
+                        Clave manual (si no puedes escanear el QR):
+                      </span>
+                      <div
+                        style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}
+                      >
+                        <code
+                          className="mono"
+                          style={{
+                            background: 'var(--surface)',
+                            border: '1px solid var(--border-strong)',
+                            borderRadius: 'var(--radius-sm)',
+                            padding: '8px 10px',
+                            fontSize: '0.82rem',
+                            wordBreak: 'break-all',
+                            flex: 1,
+                          }}
+                        >
+                          {manualSecret}
+                        </code>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => void handleCopySecret(manualSecret)}
+                        >
+                          {copiedSecret ? <Check size={14} /> : <Copy size={14} />}
+                          {copiedSecret ? 'Copiada' : 'Copiar'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={handleConfirmTwoFactor}
+                    className="form-grid"
+                    style={{ maxWidth: 320 }}
+                  >
+                    <div className="field">
+                      <label htmlFor="tfa-confirm-code">Código de 6 dígitos</label>
+                      <input
+                        id="tfa-confirm-code"
+                        type="text"
+                        className="input mono"
+                        required
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        value={tfaVerifyCode}
+                        onChange={(e) => setTfaVerifyCode(e.target.value)}
+                        placeholder="123456"
+                      />
+                    </div>
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={tfaBusy}>
+                      <ShieldCheck size={14} />
+                      {tfaBusy ? 'Verificando...' : 'Confirmar y activar 2FA'}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {tfaBackupCodes.length > 0 && (
+              <div style={{ display: 'grid', gap: 10 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <strong style={{ fontSize: '0.88rem' }}>
+                    Códigos de respaldo (guárdalos en un lugar seguro; se muestran solo una vez):
+                  </strong>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handleCopyBackupCodes}
+                  >
+                    {copiedCodes ? <Check size={14} /> : <Copy size={14} />}
+                    {copiedCodes ? 'Copiados' : 'Copiar códigos'}
+                  </button>
+                </div>
+                <div className="backup-codes-grid mono">
+                  {tfaBackupCodes.map((code) => (
+                    <span key={code} className="backup-code-item">
+                      {code}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {!twoFactorEnabled && !tfaQrDataUrl && (
+              <form onSubmit={handleStartTwoFactor} className="form-grid" style={{ maxWidth: 420 }}>
+                <div className="field">
+                  <label htmlFor="tfa-enable-password">Confirma tu contraseña actual</label>
+                  <div className="input-password-wrap">
+                    <input
+                      id="tfa-enable-password"
+                      type={showTfaPassword ? 'text' : 'password'}
+                      className="input"
+                      required
+                      autoComplete="current-password"
+                      value={tfaPassword}
+                      onChange={(e) => setTfaPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="input-eye-btn"
+                      onClick={() => setShowTfaPassword((prev) => !prev)}
+                      aria-label={showTfaPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                      {showTfaPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={tfaBusy}>
+                    <ShieldCheck size={14} />
+                    {tfaBusy ? 'Preparando QR...' : 'Configurar 2FA (TOTP)'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {twoFactorEnabled && (
+              <div className="form-grid" style={{ maxWidth: 460 }}>
+                <div className="field">
+                  <label htmlFor="tfa-manage-password">
+                    Contraseña actual (para gestionar 2FA)
+                  </label>
+                  <div className="input-password-wrap">
+                    <input
+                      id="tfa-manage-password"
+                      type={showTfaPassword ? 'text' : 'password'}
+                      className="input"
+                      autoComplete="current-password"
+                      value={tfaPassword}
+                      onChange={(e) => setTfaPassword(e.target.value)}
+                      placeholder="Requerida para regenerar códigos o desactivar"
+                    />
+                    <button
+                      type="button"
+                      className="input-eye-btn"
+                      onClick={() => setShowTfaPassword((prev) => !prev)}
+                      aria-label={showTfaPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                      {showTfaPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handleRegenerateBackupCodes}
+                    disabled={tfaBusy}
+                  >
+                    <KeyRound size={14} />
+                    Regenerar códigos de respaldo
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={handleDisableTwoFactor}
+                    disabled={tfaBusy}
+                  >
+                    <ShieldOff size={14} />
+                    Desactivar 2FA
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        </form>
-      </div>
+
+          {/* Security Panel B: Change Password */}
+          <div className="admin-panel" style={{ display: 'grid', gap: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <KeyRound size={18} style={{ color: 'var(--accent)' }} />
+              <h2 style={{ margin: 0, fontSize: '1.06rem' }}>
+                Seguridad de cuenta · Cambiar contraseña
+              </h2>
+            </div>
+
+            {pwMsg && (
+              <div className={`alert ${pwKind === 'danger' ? 'alert-danger' : 'alert-ok'}`}>
+                {pwMsg}
+              </div>
+            )}
+
+            <form onSubmit={handleChangePassword} className="form-grid">
+              <div className="field" style={{ maxWidth: 420 }}>
+                <label htmlFor="sec-current-password">Contraseña actual</label>
+                <div className="input-password-wrap">
+                  <input
+                    id="sec-current-password"
+                    type={showCurrentPw ? 'text' : 'password'}
+                    className="input"
+                    required
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="input-eye-btn"
+                    onClick={() => setShowCurrentPw((prev) => !prev)}
+                    aria-label={showCurrentPw ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  >
+                    {showCurrentPw ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label htmlFor="sec-new-password">Nueva contraseña (mín. 12 caracteres)</label>
+                  <div className="input-password-wrap">
+                    <input
+                      id="sec-new-password"
+                      type={showNewPw ? 'text' : 'password'}
+                      className="input"
+                      required
+                      minLength={12}
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="input-eye-btn"
+                      onClick={() => setShowNewPw((prev) => !prev)}
+                      aria-label={showNewPw ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                      {showNewPw ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                </div>
+                <div className="field">
+                  <label htmlFor="sec-confirm-password">Confirmar nueva contraseña</label>
+                  <input
+                    id="sec-confirm-password"
+                    type={showNewPw ? 'text' : 'password'}
+                    className="input"
+                    required
+                    minLength={12}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="pw-strength-wrap" aria-live="polite">
+                <div className="pw-strength-header">
+                  <span>Fortaleza de contraseña</span>
+                  <strong>{pwStrength.label}</strong>
+                </div>
+                <div className="pw-strength-bar">
+                  {[1, 2, 3, 4].map((seg) => (
+                    <span
+                      key={seg}
+                      className={`pw-strength-seg ${
+                        pwStrength.score >= seg ? `s${pwStrength.score}` : ''
+                      }`}
+                    />
+                  ))}
+                </div>
+                <div className="pw-checks-grid">
+                  <span className={`pw-check-item ${pwStrength.checks.length12 ? 'ok' : ''}`}>
+                    <Check size={13} />
+                    Mínimo 12 caracteres
+                  </span>
+                  <span className={`pw-check-item ${pwStrength.checks.upperLower ? 'ok' : ''}`}>
+                    <Check size={13} />
+                    Mayúsculas y minúsculas
+                  </span>
+                  <span className={`pw-check-item ${pwStrength.checks.digit ? 'ok' : ''}`}>
+                    <Check size={13} />
+                    Al menos un número
+                  </span>
+                  <span className={`pw-check-item ${pwStrength.checks.symbol ? 'ok' : ''}`}>
+                    <Check size={13} />
+                    Al menos un símbolo
+                  </span>
+                </div>
+              </div>
+
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: '0.88rem',
+                  color: 'var(--text-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={revokeOtherSessions}
+                  onChange={(e) => setRevokeOtherSessions(e.target.checked)}
+                />
+                Cerrar sesión en otros dispositivos
+              </label>
+
+              <div>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={pwBusy}>
+                  <KeyRound size={14} />
+                  {pwBusy ? 'Actualizando...' : 'Actualizar contraseña'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

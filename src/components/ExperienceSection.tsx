@@ -10,7 +10,11 @@ interface ExperienceSectionProps {
   education: EducationData[];
 }
 
-export default function ExperienceSection({ locale, experiences, education }: ExperienceSectionProps) {
+export default function ExperienceSection({
+  locale,
+  experiences,
+  education,
+}: ExperienceSectionProps) {
   const t = UI_COPY[locale].experience;
 
   return (

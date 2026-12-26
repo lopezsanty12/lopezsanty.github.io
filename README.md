@@ -1,6 +1,6 @@
 # Santiago López — Portafolio & Plataforma Cloud (Next.js 15 + AWS Amplify Gen 3)
 
-Sitio web personal y portafolio de servicios de **Santiago Ventura López Ralac** (*Arquitecto de Datos & Cloud · Backend Engineer*), construido con **Next.js 15 App Router + TypeScript + Vanilla CSS** y backend nativo en **AWS Amplify Gen 3**.
+Sitio web personal y portafolio de servicios de **Santiago Ventura López Ralac** (_Arquitecto de Datos & Cloud · Backend Engineer_), construido con **Next.js 15 App Router + TypeScript + Vanilla CSS** y backend nativo en **AWS Amplify Gen 3**.
 
 > **Privacidad en repositorio público:** Este repositorio no incluye números de teléfono personales, archivos PDF del CV ni credenciales/salidas locales (`amplify.local.json` y `.secrets/` están ignorados en `.gitignore`). Las portadas adicionales y el CV en PDF opcional se administran desde `/admin` mediante **Amazon S3 (Integrations)**.
 
@@ -70,7 +70,7 @@ Levanta PostgreSQL 17, la Data API y Better Auth localmente, aplicando `migratio
 2. Amplify aplica `amplify.jsonc`: ejecuta `npm install`, `npx @aws-amplifygen3/adapter-nextjs build` (salida `.amplify`) y aplica las migraciones SQL de `migrations/`.
 3. Crea tu usuario administrador en **Authentication** con `slopez@lopezsanty.com` (el registro público está deshabilitado).
 4. Entra a `/admin → Perfil & CV` para rotar tu contraseña y activar **2FA (TOTP)** escaneando el código QR local.
-5. *(Opcional)* Conecta un bucket en **Integrations → Amazon S3** para habilitar la carga de portadas y CV en PDF desde `/admin`.
+5. _(Opcional)_ Conecta un bucket en **Integrations → Amazon S3** para habilitar la carga de portadas y CV en PDF desde `/admin`.
 6. En **Domains**, conecta `lopezsanty.com` y `www.lopezsanty.com` **sin** comodín `*.lopezsanty.com`, dejando libre `blog.lopezsanty.com` para un blog futuro.
 
 ## Validación CI

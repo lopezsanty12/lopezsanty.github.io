@@ -91,9 +91,7 @@ export default function AdminSessionBar({ isAmplifyLive, locale }: AdminSessionB
             <span className="admin-ribbon-text-full">
               {locale === 'es' ? 'Cerrar sesión' : 'Sign out'}
             </span>
-            <span className="admin-ribbon-text-short">
-              {locale === 'es' ? 'Salir' : 'Exit'}
-            </span>
+            <span className="admin-ribbon-text-short">{locale === 'es' ? 'Salir' : 'Exit'}</span>
           </button>
         </div>
       </div>

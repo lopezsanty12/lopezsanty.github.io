@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { ArrowUpRight, Download, Github, Linkedin, Mail, MapPin } from 'lucide-react';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
+import { sanitizeHttpUrl, sanitizeMailtoHref } from '@/lib/security';
 import type { Locale, SiteProfileData } from '@/lib/types';
 
 interface HeroSectionProps {
@@ -23,12 +24,19 @@ export default function HeroSection({
   const subheadline = pickLocale(locale, profile.subheadlineEs, profile.subheadlineEn);
   const location = pickLocale(locale, profile.locationEs, profile.locationEn);
   const currentRole = pickLocale(locale, profile.currentRoleEs, profile.currentRoleEn);
+  const safeCvUrl = sanitizeHttpUrl(resolvedCvUrl);
+  const safeGithubUrl = sanitizeHttpUrl(profile.githubUrl);
+  const safeLinkedinUrl = sanitizeHttpUrl(profile.linkedinUrl);
+  const safeMailto = sanitizeMailtoHref(profile.email);
 
   // Credibility strip — values derived from live profile data, labels from i18n.
   const metrics = [
     { value: currentRole, label: t.metricLabels[0] },
     { value: 'AWS · GCP · Azure', label: t.metricLabels[1] },
-    { value: 'Python · Kafka · IA', label: t.metricLabels[2] },
+    {
+      value: locale === 'es' ? 'Python · Kafka · IA' : 'Python · Kafka · AI',
+      label: t.metricLabels[2],
+    },
     { value: 'M.Sc. Cum Laude', label: t.metricLabels[3] },
   ];
 
@@ -51,9 +59,9 @@ export default function HeroSection({
                 {t.contactMe}
               </a>
 
-              {resolvedCvUrl && (
+              {safeCvUrl && (
                 <a
-                  href={resolvedCvUrl}
+                  href={safeCvUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-ghost"
@@ -70,18 +78,32 @@ export default function HeroSection({
                 <MapPin size={15} />
                 {location}
               </span>
-              <a href={`mailto:${profile.email}`}>
+              <a href={safeMailto}>
                 <Mail size={15} />
                 {profile.email}
               </a>
-              <a href={profile.githubUrl} target="_blank" rel="noopener noreferrer" aria-label="GitHub">
-                <Github size={16} />
-                GitHub
-              </a>
-              <a href={profile.linkedinUrl} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
-                <Linkedin size={16} />
-                LinkedIn
-              </a>
+              {safeGithubUrl && (
+                <a
+                  href={safeGithubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="GitHub"
+                >
+                  <Github size={16} />
+                  GitHub
+                </a>
+              )}
+              {safeLinkedinUrl && (
+                <a
+                  href={safeLinkedinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="LinkedIn"
+                >
+                  <Linkedin size={16} />
+                  LinkedIn
+                </a>
+              )}
             </div>
           </div>
 

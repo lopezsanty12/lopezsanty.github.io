@@ -1,0 +1,188 @@
+import { spawn } from 'node:child_process';
+import assert from 'node:assert/strict';
+
+const PORT = 3100;
+const BASE_URL = `http://127.0.0.1:${PORT}`;
+const START_TIMEOUT_MS = 20_000;
+
+async function waitForServer(url, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(url, { redirect: 'manual' });
+      if (res.status >= 200 && res.status < 500) {
+        return;
+      }
+    } catch {
+      // Server not ready yet.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`Timed out waiting for Next.js production server at ${url}`);
+}
+
+async function stopServer(child) {
+  if (!child || child.exitCode !== null || child.killed) return;
+  child.kill('SIGTERM');
+  await new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      if (child.exitCode === null) {
+        child.kill('SIGKILL');
+      }
+      resolve();
+    }, 4000);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+function assertOwaspHeaders(headers, routeLabel) {
+  const required = [
+    ['content-security-policy', (v) => v && v.includes("default-src 'self'")],
+    ['strict-transport-security', (v) => v && v.includes('max-age=63072000')],
+    ['x-frame-options', (v) => v === 'DENY'],
+    ['x-content-type-options', (v) => v === 'nosniff'],
+    ['referrer-policy', (v) => v === 'strict-origin-when-cross-origin'],
+    ['permissions-policy', (v) => v && v.includes('camera=()')],
+    ['cross-origin-opener-policy', (v) => v === 'same-origin'],
+  ];
+
+  for (const [name, check] of required) {
+    const value = headers.get(name);
+    assert.ok(check(value), `[${routeLabel}] Missing or invalid header ${name}: ${value}`);
+  }
+
+  assert.equal(
+    headers.get('x-powered-by'),
+    null,
+    `[${routeLabel}] Expected X-Powered-By header to be stripped`
+  );
+}
+
+async function main() {
+  const server = spawn('npx', ['next', 'start', '-H', '127.0.0.1', '-p', String(PORT)], {
+    env: { ...process.env, NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  let serverLogs = '';
+  server.stdout.on('data', (chunk) => {
+    serverLogs += chunk.toString();
+  });
+  server.stderr.on('data', (chunk) => {
+    serverLogs += chunk.toString();
+  });
+
+  try {
+    await waitForServer(`${BASE_URL}/`, START_TIMEOUT_MS);
+
+    const results = [];
+    async function runCheck(label, fn) {
+      await fn();
+      results.push(label);
+      console.log(`PASS: ${label}`);
+    }
+
+    await runCheck(
+      '1. GET / returns 200 with all 7 OWASP headers and no X-Powered-By',
+      async () => {
+        const res = await fetch(`${BASE_URL}/`);
+        assert.equal(res.status, 200);
+        assertOwaspHeaders(res.headers, 'GET /');
+      }
+    );
+
+    await runCheck(
+      '2. GET /admin returns 200 with OWASP headers, no-store, and noindex',
+      async () => {
+        const res = await fetch(`${BASE_URL}/admin`);
+        assert.equal(res.status, 200);
+        assertOwaspHeaders(res.headers, 'GET /admin');
+        const cc = res.headers.get('cache-control') ?? '';
+        assert.ok(cc.includes('no-store'), `Expected no-store Cache-Control, got: ${cc}`);
+        const robots = res.headers.get('x-robots-tag') ?? '';
+        assert.ok(robots.includes('noindex'), `Expected noindex X-Robots-Tag, got: ${robots}`);
+      }
+    );
+
+    await runCheck('3. GET /robots.txt disallows /admin and /api', async () => {
+      const res = await fetch(`${BASE_URL}/robots.txt`);
+      assert.equal(res.status, 200);
+      const body = await res.text();
+      assert.ok(body.includes('/admin'), `robots.txt missing /admin: ${body}`);
+      assert.ok(body.includes('/api'), `robots.txt missing /api: ${body}`);
+    });
+
+    await runCheck('4. POST /api/qr returns 404 (open endpoint removed)', async () => {
+      const res = await fetch(`${BASE_URL}/api/qr`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uri: 'otpauth://totp/test' }),
+      });
+      assert.equal(res.status, 404);
+    });
+
+    await runCheck(
+      '5. POST /api/storage/upload unauthenticated returns 401 + no-store',
+      async () => {
+        const res = await fetch(`${BASE_URL}/api/storage/upload`, { method: 'POST' });
+        assert.equal(res.status, 401);
+        assert.ok((res.headers.get('cache-control') ?? '').includes('no-store'));
+      }
+    );
+
+    await runCheck(
+      '6. DELETE /api/storage/delete unauthenticated returns 401 + no-store',
+      async () => {
+        const res = await fetch(`${BASE_URL}/api/storage/delete?path=public/cv/test.pdf`, {
+          method: 'DELETE',
+        });
+        assert.equal(res.status, 401);
+        assert.ok((res.headers.get('cache-control') ?? '').includes('no-store'));
+      }
+    );
+
+    await runCheck(
+      '7. GET /api/storage/url blocks path traversal (../../etc/passwd -> 400)',
+      async () => {
+        const res = await fetch(`${BASE_URL}/api/storage/url?path=../../etc/passwd`);
+        assert.equal(res.status, 400);
+      }
+    );
+
+    await runCheck('8. GET /api/storage/url blocks SVG upload/read (xss.svg -> 400)', async () => {
+      const res = await fetch(`${BASE_URL}/api/storage/url?path=public/media/xss.svg`);
+      assert.equal(res.status, 400);
+    });
+
+    await runCheck(
+      '9. GET /api/storage/url blocks HTML upload/read (evil.html -> 400)',
+      async () => {
+        const res = await fetch(`${BASE_URL}/api/storage/url?path=public/media/evil.html`);
+        assert.equal(res.status, 400);
+      }
+    );
+
+    await runCheck('10. GET /_next/image open proxy is disabled (400 or 404)', async () => {
+      const res = await fetch(`${BASE_URL}/_next/image?url=https://example.com/a.jpg&w=64&q=75`);
+      assert.ok(
+        res.status === 400 || res.status === 404,
+        `Expected 400 or 404 from disabled image optimizer, got ${res.status}`
+      );
+    });
+
+    console.log(`\nALL ${results.length}/10 HTTP SECURITY ASSERTIONS PASSED`);
+  } catch (err) {
+    console.error('\nHTTP SECURITY VERIFICATION FAILED:\n', err);
+    if (serverLogs) {
+      console.error('\n--- Server logs ---\n', serverLogs.slice(-2000));
+    }
+    process.exitCode = 1;
+  } finally {
+    await stopServer(server);
+  }
+}
+
+main();

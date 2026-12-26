@@ -24,8 +24,16 @@ interface PortfolioShellProps {
 }
 
 export default function PortfolioShell({ initialData, isAmplifyLive }: PortfolioShellProps) {
-  const [locale, setLocaleState] = useLocalStorage<Locale>('portfolio-locale', 'es', LOCALES);
-  const [theme, setThemeState] = useLocalStorage<Theme>('portfolio-theme', 'dark', THEMES);
+  const [locale, setLocaleState, localeHydrated] = useLocalStorage<Locale>(
+    'portfolio-locale',
+    'es',
+    LOCALES
+  );
+  const [theme, setThemeState, themeHydrated] = useLocalStorage<Theme>(
+    'portfolio-theme',
+    'dark',
+    THEMES
+  );
 
   const [selectedProject, setSelectedProject] = useState<ProjectData | null>(null);
   const [resolvedCoverUrls, setResolvedCoverUrls] = useState<Record<string, string>>({});
@@ -37,14 +45,17 @@ export default function PortfolioShell({ initialData, isAmplifyLive }: Portfolio
   );
   const [resolvedCvUrl, setResolvedCvUrl] = useState<string>('');
 
-  // Sync locale and theme to <html> attributes whenever they change.
+  // Sync locale and theme to <html> attributes only after reading localStorage,
+  // preserving the anti-FOUC inline script value during initial mount.
   useEffect(() => {
+    if (!localeHydrated) return;
     document.documentElement.setAttribute('lang', locale);
-  }, [locale]);
+  }, [locale, localeHydrated]);
 
   useEffect(() => {
+    if (!themeHydrated) return;
     document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+  }, [theme, themeHydrated]);
 
   // Resolve S3 presigned URLs for avatar, CV and project covers.
   useEffect(() => {
@@ -85,7 +96,11 @@ export default function PortfolioShell({ initialData, isAmplifyLive }: Portfolio
     return () => {
       active = false;
     };
-  }, [initialData.profile.avatarStoragePath, initialData.profile.cvStoragePath, initialData.projects]);
+  }, [
+    initialData.profile.avatarStoragePath,
+    initialData.profile.cvStoragePath,
+    initialData.projects,
+  ]);
 
   const handleLocaleChange = (next: Locale) => {
     setLocaleState(next);

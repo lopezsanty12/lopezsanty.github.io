@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { ExternalLink, Github, X } from 'lucide-react';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
+import { sanitizeAssetUrl, sanitizeHttpUrl } from '@/lib/security';
 import type { Locale, ProjectData } from '@/lib/types';
 
 interface ProjectModalProps {
@@ -43,6 +44,9 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
   const challenge = pickLocale(locale, project.challengeEs, project.challengeEn);
   const architecture = pickLocale(locale, project.architectureEs, project.architectureEn);
   const impact = pickLocale(locale, project.impactEs, project.impactEn);
+  const safeCoverUrl = sanitizeAssetUrl(coverUrl) || '/assets/project-web-infra.jpg';
+  const safeRepoUrl = sanitizeHttpUrl(project.repoUrl);
+  const safeLiveUrl = sanitizeHttpUrl(project.liveUrl);
 
   return (
     <div
@@ -75,13 +79,7 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
 
         <div className="modal-scroll" ref={scrollRef}>
           <div className="modal-cover">
-            <Image
-              src={coverUrl || '/assets/project-web-infra.jpg'}
-              alt={title}
-              width={1200}
-              height={630}
-              priority
-            />
+            <Image src={safeCoverUrl} alt={title} width={1200} height={630} priority />
           </div>
 
           <div className="modal-body">
@@ -133,9 +131,9 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
 
         <div className="modal-actions">
           <div className="modal-actions-links">
-            {project.repoUrl && (
+            {safeRepoUrl && (
               <a
-                href={project.repoUrl}
+                href={safeRepoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-secondary btn-sm"
@@ -144,9 +142,9 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
                 {t.modalRepo}
               </a>
             )}
-            {project.liveUrl && (
+            {safeLiveUrl && (
               <a
-                href={project.liveUrl}
+                href={safeLiveUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-primary btn-sm"
@@ -155,7 +153,7 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
                 {t.modalLive}
               </a>
             )}
-            {!project.repoUrl && !project.liveUrl && (
+            {!safeRepoUrl && !safeLiveUrl && (
               <span className="modal-private-note">{t.modalPrivateNote}</span>
             )}
           </div>

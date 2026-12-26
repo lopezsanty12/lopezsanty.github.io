@@ -3,16 +3,16 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /**
- * Persists a value in localStorage and keeps it in sync across the component.
- * Falls back to `defaultValue` silently if localStorage is unavailable
- * (private browsing restrictions, SSR, etc.).
+ * Persists a value in localStorage and exposes a `hydrated` flag so callers
+ * avoid overwriting SSR/anti-FOUC attributes on the very first render.
  */
 export function useLocalStorage<T extends string>(
   key: string,
   defaultValue: T,
   validValues?: readonly T[]
-): [T, (next: T) => void] {
+): [T, (next: T) => void, boolean] {
   const [value, setValue] = useState<T>(defaultValue);
+  const [hydrated, setHydrated] = useState(false);
 
   // Read stored value once on mount (client only).
   useEffect(() => {
@@ -26,6 +26,8 @@ export function useLocalStorage<T extends string>(
       }
     } catch {
       // Silently ignore storage access errors.
+    } finally {
+      setHydrated(true);
     }
   }, [key, validValues]);
 
@@ -41,5 +43,5 @@ export function useLocalStorage<T extends string>(
     [key]
   );
 
-  return [value, set];
+  return [value, set, hydrated];
 }

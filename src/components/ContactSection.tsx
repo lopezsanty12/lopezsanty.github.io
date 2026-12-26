@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Check, Copy, Github, Globe, Linkedin, Mail, Send } from 'lucide-react';
 import { submitContactMessageAction } from '@/app/actions';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
+import { sanitizeHttpUrl, sanitizeMailtoHref } from '@/lib/security';
 import type { Locale, ServiceData, SiteProfileData } from '@/lib/types';
 
 interface ContactSectionProps {
@@ -58,6 +59,8 @@ export default function ContactSection({ locale, profile, services }: ContactSec
           setStatus({ kind: 'error', text: t.form.validationEmail });
         } else if (result.errorCode === 'INVALID_MESSAGE') {
           setStatus({ kind: 'error', text: t.form.validationMessage });
+        } else if (result.errorCode === 'RATE_LIMITED') {
+          setStatus({ kind: 'error', text: t.form.rateLimited });
         } else {
           setStatus({ kind: 'error', text: t.form.errorGeneric });
         }
@@ -78,9 +81,15 @@ export default function ContactSection({ locale, profile, services }: ContactSec
     }
   };
 
-  const mailtoHref = `mailto:${profile.email}?subject=${encodeURIComponent(
-    serviceInterest || (locale === 'es' ? 'Consulta profesional' : 'Project inquiry')
-  )}&body=${encodeURIComponent(message)}`;
+  const safeEmailHref = sanitizeMailtoHref(profile.email);
+  const safeWebsiteUrl = sanitizeHttpUrl(`https://${profile.domain}`);
+  const safeGithubUrl = sanitizeHttpUrl(profile.githubUrl);
+  const safeLinkedinUrl = sanitizeHttpUrl(profile.linkedinUrl);
+  const mailtoHref = sanitizeMailtoHref(
+    profile.email,
+    serviceInterest || (locale === 'es' ? 'Consulta profesional' : 'Project inquiry'),
+    message
+  );
 
   return (
     <section id="contact" className="section">
@@ -96,7 +105,7 @@ export default function ContactSection({ locale, profile, services }: ContactSec
             <div className="contact-row">
               <div className="info-label">{t.emailLabel}</div>
               <div className="email-row">
-                <a href={`mailto:${profile.email}`} className="email-value">
+                <a href={safeEmailHref} className="email-value">
                   {profile.email}
                 </a>
                 <button
@@ -111,42 +120,48 @@ export default function ContactSection({ locale, profile, services }: ContactSec
               </div>
             </div>
 
-            <div className="contact-row">
-              <div className="info-label">{t.websiteLabel}</div>
-              <a
-                href={`https://${profile.domain}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="email-value"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
-              >
-                <Globe size={16} style={{ color: 'var(--accent)' }} />
-                {profile.domain}
-              </a>
-            </div>
+            {safeWebsiteUrl && (
+              <div className="contact-row">
+                <div className="info-label">{t.websiteLabel}</div>
+                <a
+                  href={safeWebsiteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="email-value"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                >
+                  <Globe size={16} style={{ color: 'var(--accent)' }} />
+                  {profile.domain}
+                </a>
+              </div>
+            )}
 
             <div className="contact-row">
               <div className="info-label">{t.linksLabel}</div>
               <div className="social-row">
-                <a
-                  href={profile.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="social-link"
-                >
-                  <Github size={15} />
-                  GitHub
-                </a>
-                <a
-                  href={profile.linkedinUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="social-link"
-                >
-                  <Linkedin size={15} />
-                  LinkedIn
-                </a>
-                <a href={`mailto:${profile.email}`} className="social-link">
+                {safeGithubUrl && (
+                  <a
+                    href={safeGithubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="social-link"
+                  >
+                    <Github size={15} />
+                    GitHub
+                  </a>
+                )}
+                {safeLinkedinUrl && (
+                  <a
+                    href={safeLinkedinUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="social-link"
+                  >
+                    <Linkedin size={15} />
+                    LinkedIn
+                  </a>
+                )}
+                <a href={safeEmailHref} className="social-link">
                   <Mail size={15} />
                   Email
                 </a>

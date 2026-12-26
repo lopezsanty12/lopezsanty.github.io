@@ -1,19 +1,17 @@
 import tseslint from '@typescript-eslint/eslint-plugin';
 import tsparser from '@typescript-eslint/parser';
 import reactHooks from 'eslint-plugin-react-hooks';
+import eslintConfigPrettier from 'eslint-config-prettier';
 
 /** @type {import("eslint").Linter.Config[]} */
 export default [
   {
-    ignores: ['.next/**', '.amplify/**', 'node_modules/**'],
+    ignores: ['.next/**', '.amplify/**', 'node_modules/**', 'scripts/**', 'tests/**'],
   },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
       parser: tsparser,
-      parserOptions: {
-        project: './tsconfig.json',
-      },
     },
     plugins: {
       '@typescript-eslint': tseslint,
@@ -32,4 +30,5 @@ export default [
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
   },
+  eslintConfigPrettier,
 ];

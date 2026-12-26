@@ -1,8 +1,14 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { isBackendConfigured } from '@/lib/backend-config';
-import { getServerBackendClient } from '@/lib/backend-server';
+import {
+  getServerBackendClient,
+  verifyAdminCookieHeader,
+  verifyAdminToken,
+} from '@/lib/backend-server';
+import { createSlidingWindowLimiter, stripControlChars } from '@/lib/security';
 import type { Locale } from '@/lib/types';
 
 export interface ContactSubmissionInput {
@@ -18,10 +24,26 @@ export interface ContactSubmissionInput {
 export interface ContactSubmissionResult {
   ok: boolean;
   mode?: 'live' | 'preview';
-  errorCode?: 'INVALID_NAME' | 'INVALID_EMAIL' | 'INVALID_MESSAGE' | 'SERVER_ERROR';
+  errorCode?:
+    'INVALID_NAME' | 'INVALID_EMAIL' | 'INVALID_MESSAGE' | 'RATE_LIMITED' | 'SERVER_ERROR';
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const contactRateLimiter = createSlidingWindowLimiter({
+  maxRequests: 5,
+  windowMs: 10 * 60 * 1000,
+  maxKeys: 1000,
+});
+
+function extractClientIp(headerList: Headers): string {
+  const forwarded = headerList.get('x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  const realIp = headerList.get('x-real-ip')?.trim();
+  return realIp || 'unknown';
+}
 
 export async function submitContactMessageAction(
   input: ContactSubmissionInput
@@ -31,11 +53,22 @@ export async function submitContactMessageAction(
     return { ok: true, mode: isBackendConfigured ? 'live' : 'preview' };
   }
 
-  const name = (input.name ?? '').trim();
-  const email = (input.email ?? '').trim();
-  const organization = (input.organization ?? '').trim();
-  const serviceInterest = (input.serviceInterest ?? '').trim();
-  const message = (input.message ?? '').trim();
+  const headerList = await headers();
+  const clientIp = extractClientIp(headerList);
+  const limit = contactRateLimiter.check(clientIp);
+  if (!limit.allowed) {
+    return { ok: false, errorCode: 'RATE_LIMITED' };
+  }
+
+  const name = stripControlChars(input.name ?? '', false).trim();
+  const email = stripControlChars(input.email ?? '', false).trim();
+  const organization = stripControlChars(input.organization ?? '', false)
+    .trim()
+    .slice(0, 120);
+  const serviceInterest = stripControlChars(input.serviceInterest ?? '', false)
+    .trim()
+    .slice(0, 120);
+  const message = stripControlChars(input.message ?? '', true).trim();
   const locale: Locale = input.locale === 'en' ? 'en' : 'es';
 
   if (name.length < 2 || name.length > 120) {
@@ -81,6 +114,22 @@ export async function submitContactMessageAction(
   }
 }
 
-export async function revalidatePortfolioAction(): Promise<void> {
+export async function revalidatePortfolioAction(accessToken?: string): Promise<{ ok: boolean }> {
+  if (isBackendConfigured) {
+    let authorized = false;
+    if (accessToken && accessToken.trim()) {
+      authorized = await verifyAdminToken(accessToken);
+    }
+    if (!authorized) {
+      const headerList = await headers();
+      const cookieHeader = headerList.get('cookie') ?? '';
+      authorized = await verifyAdminCookieHeader(cookieHeader);
+    }
+    if (!authorized) {
+      return { ok: false };
+    }
+  }
+
   revalidatePath('/');
+  return { ok: true };
 }

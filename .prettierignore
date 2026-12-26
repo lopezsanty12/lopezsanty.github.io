@@ -3,3 +3,6 @@
 node_modules
 public
 migrations
+package-lock.json
+build.log
+amplify.jsonc

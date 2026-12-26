@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Plus, Save, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronLeft, Plus, Save, Trash2 } from 'lucide-react';
 import type { ServiceData } from '@/lib/types';
 
 interface ServicesTabProps {
@@ -26,17 +26,41 @@ function emptyService(sortOrder: number): ServiceData {
 }
 
 export default function ServicesTab({ services, onSave, onDelete }: ServicesTabProps) {
-  const [selectedKey, setSelectedKey] = useState<string>(services[0]?.id ?? services[0]?.slug ?? 'new');
+  const [mobileView, setMobileView] = useState<'list' | 'detail'>('list');
+  const [selectedKey, setSelectedKey] = useState<string>(
+    services[0]?.id ?? services[0]?.slug ?? 'new'
+  );
   const [draft, setDraft] = useState<ServiceData>(services[0] ?? emptyService(services.length + 1));
-  const [highlightsEsText, setHighlightsEsText] = useState((services[0]?.highlightsEs ?? []).join('\n'));
-  const [highlightsEnText, setHighlightsEnText] = useState((services[0]?.highlightsEn ?? []).join('\n'));
+  const [highlightsEsText, setHighlightsEsText] = useState(
+    (services[0]?.highlightsEs ?? []).join('\n')
+  );
+  const [highlightsEnText, setHighlightsEnText] = useState(
+    (services[0]?.highlightsEn ?? []).join('\n')
+  );
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (selectedKey === 'new' || services.length === 0) return;
+    const match = services.find((item) => (item.id ?? item.slug) === selectedKey);
+    if (!match) {
+      const first = services[0];
+      setSelectedKey(first.id ?? first.slug);
+      setDraft(first);
+      setHighlightsEsText(first.highlightsEs.join('\n'));
+      setHighlightsEnText(first.highlightsEn.join('\n'));
+      setConfirmDelete(false);
+    }
+  }, [services, selectedKey]);
 
   const selectService = (service: ServiceData) => {
     setSelectedKey(service.id ?? service.slug);
     setDraft(service);
     setHighlightsEsText(service.highlightsEs.join('\n'));
     setHighlightsEnText(service.highlightsEn.join('\n'));
+    setConfirmDelete(false);
+    setMobileView('detail');
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const handleNew = () => {
@@ -45,6 +69,9 @@ export default function ServicesTab({ services, onSave, onDelete }: ServicesTabP
     setDraft(fresh);
     setHighlightsEsText('');
     setHighlightsEnText('');
+    setConfirmDelete(false);
+    setMobileView('detail');
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -72,12 +99,12 @@ export default function ServicesTab({ services, onSave, onDelete }: ServicesTabP
   };
 
   return (
-    <div className="admin-split">
-      <div className="admin-panel" style={{ display: 'grid', gap: 14 }}>
+    <div className="admin-split" data-mobile-view={mobileView}>
+      <div className="admin-panel admin-list-pane" style={{ display: 'grid', gap: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <strong style={{ fontSize: '0.96rem' }}>Servicios ({services.length})</strong>
           <button type="button" className="btn btn-primary btn-sm" onClick={handleNew}>
-            <Plus size={14} />
+            <Plus size={15} />
             Nuevo
           </button>
         </div>
@@ -92,8 +119,15 @@ export default function ServicesTab({ services, onSave, onDelete }: ServicesTabP
                 className={`admin-list-item ${selectedKey === key ? 'selected' : ''}`}
                 onClick={() => selectService(item)}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <strong style={{ fontSize: '0.9rem' }}>{item.titleEs || item.titleEn}</strong>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    alignItems: 'center',
+                  }}
+                >
+                  <strong style={{ fontSize: '0.92rem' }}>{item.titleEs || item.titleEn}</strong>
                   <span className={`status-badge ${item.published ? 'live' : 'neutral'}`}>
                     #{item.sortOrder}
                   </span>
@@ -107,50 +141,80 @@ export default function ServicesTab({ services, onSave, onDelete }: ServicesTabP
         </div>
       </div>
 
-      <div className="admin-panel">
+      <div className="admin-panel admin-detail-pane">
+        <div className="mobile-back-bar">
+          <button type="button" className="text-link-btn" onClick={() => setMobileView('list')}>
+            <ChevronLeft size={18} />
+            Servicios
+          </button>
+          <span className="mobile-back-title">
+            {selectedKey === 'new' ? 'Nuevo servicio' : draft.titleEs || draft.slug}
+          </span>
+        </div>
+
         <form onSubmit={handleSubmit} className="form-grid">
-          <div className="form-row-2">
-            <div className="field">
-              <label htmlFor="svc-slug">Slug</label>
-              <input
-                id="svc-slug"
-                className="input mono"
-                required
-                value={draft.slug}
-                onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
-              />
-            </div>
+          <section className="admin-section-card">
+            <h3 className="admin-section-title">Datos clave</h3>
             <div className="form-row-2">
               <div className="field">
-                <label htmlFor="svc-order">Orden</label>
+                <label htmlFor="svc-slug">Slug</label>
                 <input
-                  id="svc-order"
-                  type="number"
-                  className="input"
-                  value={draft.sortOrder}
-                  onChange={(e) => setDraft({ ...draft, sortOrder: Number(e.target.value) || 1 })}
+                  id="svc-slug"
+                  className="input mono"
+                  required
+                  value={draft.slug}
+                  onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label htmlFor="svc-icon">Icono</label>
-                <select
-                  id="svc-icon"
-                  className="select"
-                  value={draft.iconKey}
-                  onChange={(e) => setDraft({ ...draft, iconKey: e.target.value })}
-                >
-                  <option value="database">database</option>
-                  <option value="cpu">cpu</option>
-                  <option value="cloud">cloud</option>
-                  <option value="activity">activity</option>
-                  <option value="shield">shield</option>
-                  <option value="layers">layers</option>
-                </select>
+              <div className="form-row-2">
+                <div className="field">
+                  <label htmlFor="svc-order">Orden</label>
+                  <input
+                    id="svc-order"
+                    type="number"
+                    className="input"
+                    value={draft.sortOrder}
+                    onChange={(e) => setDraft({ ...draft, sortOrder: Number(e.target.value) || 1 })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="svc-icon">Icono</label>
+                  <select
+                    id="svc-icon"
+                    className="select"
+                    value={draft.iconKey}
+                    onChange={(e) => setDraft({ ...draft, iconKey: e.target.value })}
+                  >
+                    <option value="database">database</option>
+                    <option value="cpu">cpu</option>
+                    <option value="cloud">cloud</option>
+                    <option value="activity">activity</option>
+                    <option value="shield">shield</option>
+                    <option value="layers">layers</option>
+                  </select>
+                </div>
               </div>
             </div>
-          </div>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                cursor: 'pointer',
+                fontSize: '0.9rem',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={draft.published}
+                onChange={(e) => setDraft({ ...draft, published: e.target.checked })}
+              />
+              Publicado en la web
+            </label>
+          </section>
 
-          <div className="form-row-2">
+          <section className="admin-section-card">
+            <h3 className="admin-section-title">Contenido · Español</h3>
             <div className="field">
               <label htmlFor="svc-title-es">Título (ES)</label>
               <input
@@ -162,19 +226,6 @@ export default function ServicesTab({ services, onSave, onDelete }: ServicesTabP
               />
             </div>
             <div className="field">
-              <label htmlFor="svc-title-en">Title (EN)</label>
-              <input
-                id="svc-title-en"
-                className="input"
-                required
-                value={draft.titleEn}
-                onChange={(e) => setDraft({ ...draft, titleEn: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="form-row-2">
-            <div className="field">
               <label htmlFor="svc-desc-es">Descripción (ES)</label>
               <textarea
                 id="svc-desc-es"
@@ -183,6 +234,30 @@ export default function ServicesTab({ services, onSave, onDelete }: ServicesTabP
                 required
                 value={draft.descriptionEs}
                 onChange={(e) => setDraft({ ...draft, descriptionEs: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="svc-hl-es">Puntos clave (ES — 1 por línea)</label>
+              <textarea
+                id="svc-hl-es"
+                className="textarea"
+                style={{ minHeight: 100 }}
+                value={highlightsEsText}
+                onChange={(e) => setHighlightsEsText(e.target.value)}
+              />
+            </div>
+          </section>
+
+          <section className="admin-section-card">
+            <h3 className="admin-section-title">Content · English</h3>
+            <div className="field">
+              <label htmlFor="svc-title-en">Title (EN)</label>
+              <input
+                id="svc-title-en"
+                className="input"
+                required
+                value={draft.titleEn}
+                onChange={(e) => setDraft({ ...draft, titleEn: e.target.value })}
               />
             </div>
             <div className="field">
@@ -196,19 +271,6 @@ export default function ServicesTab({ services, onSave, onDelete }: ServicesTabP
                 onChange={(e) => setDraft({ ...draft, descriptionEn: e.target.value })}
               />
             </div>
-          </div>
-
-          <div className="form-row-2">
-            <div className="field">
-              <label htmlFor="svc-hl-es">Puntos clave (ES — 1 por línea)</label>
-              <textarea
-                id="svc-hl-es"
-                className="textarea"
-                style={{ minHeight: 100 }}
-                value={highlightsEsText}
-                onChange={(e) => setHighlightsEsText(e.target.value)}
-              />
-            </div>
             <div className="field">
               <label htmlFor="svc-hl-en">Key points (EN — 1 per line)</label>
               <textarea
@@ -219,42 +281,59 @@ export default function ServicesTab({ services, onSave, onDelete }: ServicesTabP
                 onChange={(e) => setHighlightsEnText(e.target.value)}
               />
             </div>
-          </div>
+          </section>
 
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.88rem' }}>
-            <input
-              type="checkbox"
-              checked={draft.published}
-              onChange={(e) => setDraft({ ...draft, published: e.target.checked })}
-            />
-            Publicado en la web
-          </label>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
-              <Save size={14} />
-              Guardar servicio
-            </button>
-            {selectedKey !== 'new' && (
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await onDelete(draft);
-                    handleNew();
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                <Trash2 size={14} />
-                Eliminar
+          {confirmDelete && selectedKey !== 'new' ? (
+            <div className="confirm-delete-bar" role="alert">
+              <span>¿Eliminar este servicio permanentemente?</span>
+              <div className="confirm-delete-actions">
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await onDelete(draft);
+                      handleNew();
+                      setMobileView('list');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <Trash2 size={14} />
+                  Sí, eliminar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={busy}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="admin-sticky-actions">
+              <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+                <Save size={15} />
+                Guardar servicio
               </button>
-            )}
-          </div>
+              {selectedKey !== 'new' && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  disabled={busy}
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  <Trash2 size={15} />
+                  Eliminar
+                </button>
+              )}
+            </div>
+          )}
         </form>
       </div>
     </div>

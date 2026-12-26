@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, KeyRound, Lock, Mail, ShieldCheck, Terminal } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck, Terminal } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import { getBackendClient } from '@/lib/backend-client';
 
@@ -13,17 +13,23 @@ interface AdminSessionInfo {
 
 interface AdminAuthGateProps {
   isAmplifyLive: boolean;
+  notice?: string;
   onAuthenticated: (session: AdminSessionInfo) => void;
 }
 
 type PrimaryLoginMode = 'password' | 'emailOtp';
 type TwoFactorMethod = 'totp' | 'otp' | 'backup';
 
-export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminAuthGateProps) {
+export default function AdminAuthGate({
+  isAmplifyLive,
+  notice,
+  onAuthenticated,
+}: AdminAuthGateProps) {
   const [checking, setChecking] = useState(isAmplifyLive);
   const [loginMode, setLoginMode] = useState<PrimaryLoginMode>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [emailOtpSent, setEmailOtpSent] = useState(false);
   const [emailOtpCode, setEmailOtpCode] = useState('');
 
@@ -89,7 +95,9 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
     setTwoFactorCode('');
     setTwoFactorOtpSent(false);
     setTwoFactorRequired(true);
-    setInfoMsg('Tu cuenta tiene verificación en 2 pasos activa. Confirma tu identidad para continuar.');
+    setInfoMsg(
+      'Tu cuenta tiene verificación en 2 pasos activa. Confirma tu identidad para continuar.'
+    );
   };
 
   const resetToPrimaryLogin = () => {
@@ -121,10 +129,14 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
       }
 
       if (data?.twoFactorRedirect) {
+        setPassword('');
+        setShowPassword(false);
         enterTwoFactorStep(data.twoFactorMethods);
         return;
       }
 
+      setPassword('');
+      setShowPassword(false);
       const ok = await verifyAdminSession();
       if (!ok) {
         setError('La sesión se creó, pero no se encontró un usuario activo.');
@@ -293,9 +305,10 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
               Consola Admin · Amplify Gen 3
             </h1>
             <p style={{ margin: '10px 0 0', color: 'var(--text-secondary)', fontSize: '0.93rem' }}>
-              Este entorno aún no tiene configuradas <code className="mono">AMPLIFY_BACKEND_URL</code> ni{' '}
-              <code className="mono">AMPLIFY_BACKEND_PUBLISHABLE_KEY</code>. Para probar el backend local
-              con PostgreSQL 17 y Better Auth ejecuta:
+              Este entorno aún no tiene configuradas{' '}
+              <code className="mono">AMPLIFY_BACKEND_URL</code> ni{' '}
+              <code className="mono">AMPLIFY_BACKEND_PUBLISHABLE_KEY</code>. Para probar el backend
+              local con PostgreSQL 17 y Better Auth ejecuta:
             </p>
           </div>
 
@@ -314,9 +327,9 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
           </div>
 
           <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-            O conecta la rama <code className="mono">redesign/amplify-nextjs</code> en AWS Amplify Console
-            y crea tu usuario administrador en <strong>Authentication</strong> (el registro público está
-            deshabilitado).
+            O conecta la rama <code className="mono">redesign/amplify-nextjs</code> en AWS Amplify
+            Console y crea tu usuario administrador en <strong>Authentication</strong> (el registro
+            público está deshabilitado).
           </p>
 
           <button
@@ -361,6 +374,7 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
           </p>
         </div>
 
+        {notice && <div className="alert alert-warn">{notice}</div>}
         {infoMsg && <div className="alert alert-ok">{infoMsg}</div>}
         {error && <div className="alert alert-danger">{error}</div>}
 
@@ -530,15 +544,25 @@ export default function AdminAuthGate({ isAmplifyLive, onAuthenticated }: AdminA
                 </div>
                 <div className="field">
                   <label htmlFor="admin-password">Contraseña</label>
-                  <input
-                    id="admin-password"
-                    type="password"
-                    className="input"
-                    required
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                  />
+                  <div className="input-password-wrap">
+                    <input
+                      id="admin-password"
+                      type={showPassword ? 'text' : 'password'}
+                      className="input"
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="input-eye-btn"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
                 </div>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
                   <Lock size={15} />

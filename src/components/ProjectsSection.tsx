@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { ArrowRight, Github } from 'lucide-react';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
+import { sanitizeAssetUrl, sanitizeHttpUrl } from '@/lib/security';
 import type { Locale, ProjectCategory, ProjectData } from '@/lib/types';
 
 interface ProjectsSectionProps {
@@ -32,16 +33,13 @@ export default function ProjectsSection({
     const summary = pickLocale(locale, project.summaryEs, project.summaryEn);
     const coverKey = project.id ?? project.slug;
     const coverUrl =
-      resolvedCoverUrls[coverKey] ||
-      (project.coverImagePath.startsWith('/') || project.coverImagePath.startsWith('http')
-        ? project.coverImagePath
-        : '/assets/project-web-infra.jpg');
+      sanitizeAssetUrl(resolvedCoverUrls[coverKey]) ||
+      sanitizeAssetUrl(project.coverImagePath) ||
+      '/assets/project-web-infra.jpg';
+    const safeRepoUrl = sanitizeHttpUrl(project.repoUrl);
 
     return (
-      <article
-        key={coverKey}
-        className={`project-card ${flagship ? 'project-card-flagship' : ''}`}
-      >
+      <article key={coverKey} className={`project-card ${flagship ? 'project-card-flagship' : ''}`}>
         <div className="project-media">
           <Image src={coverUrl} alt={title} width={800} height={450} loading="lazy" />
         </div>
@@ -72,9 +70,9 @@ export default function ProjectsSection({
               {t.viewCase}
               <ArrowRight size={15} />
             </button>
-            {project.repoUrl && (
+            {safeRepoUrl && (
               <a
-                href={project.repoUrl}
+                href={safeRepoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="social-link"

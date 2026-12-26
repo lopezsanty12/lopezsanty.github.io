@@ -116,7 +116,10 @@ export const UI_COPY = {
         submit: 'Enviar mensaje',
         submitting: 'Enviando...',
         success: '¡Gracias por tu mensaje! Me pondré en contacto contigo pronto.',
-        errorGeneric: 'No se pudo enviar el mensaje. Intenta de nuevo o escríbeme directamente por correo.',
+        errorGeneric:
+          'No se pudo enviar el mensaje. Intenta de nuevo o escríbeme directamente por correo.',
+        rateLimited:
+          'Has enviado demasiados mensajes en poco tiempo. Espera unos minutos o escríbeme directamente por correo.',
         mailtoFallback: 'Abrir correo',
         validationName: 'Ingresa tu nombre (mínimo 2 caracteres).',
         validationEmail: 'Ingresa un correo electrónico válido.',
@@ -243,6 +246,8 @@ export const UI_COPY = {
         submitting: 'Sending...',
         success: "Thanks for reaching out! I'll get back to you soon.",
         errorGeneric: 'Could not send your message. Please try again or email me directly.',
+        rateLimited:
+          'Too many messages sent in a short time. Please wait a few minutes or email me directly.',
         mailtoFallback: 'Open email',
         validationName: 'Please enter your name (at least 2 characters).',
         validationEmail: 'Please enter a valid email address.',
