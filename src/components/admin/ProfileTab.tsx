@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   FileUp,
+  ImagePlus,
   KeyRound,
   Save,
   ShieldCheck,
@@ -21,17 +22,25 @@ import {
   resolveAssetUrl,
   uploadPortfolioAsset,
 } from '@/lib/backend-client';
-import { MAX_UPLOAD_BYTES, evaluatePasswordStrength, sanitizeHttpUrl } from '@/lib/security';
+import {
+  MAX_UPLOAD_BYTES,
+  evaluatePasswordStrength,
+  sanitizeAssetUrl,
+  sanitizeHttpUrl,
+} from '@/lib/security';
 import type { SiteProfileData } from '@/lib/types';
 
 interface ProfileTabProps {
   profile: SiteProfileData;
   isAmplifyLive: boolean;
   isStorageLive: boolean;
+  isLeadNotifyLive: boolean;
   isPreview: boolean;
   onTwoFactorChange?: (enabled: boolean) => void;
   onSave: (profile: SiteProfileData) => Promise<void>;
 }
+
+const ALLOWED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 function extractTotpSecret(uri: string): string {
   try {
@@ -45,6 +54,7 @@ export default function ProfileTab({
   profile,
   isAmplifyLive,
   isStorageLive,
+  isLeadNotifyLive,
   isPreview,
   onTwoFactorChange,
   onSave,
@@ -54,6 +64,11 @@ export default function ProfileTab({
   const [uploadPct, setUploadPct] = useState(0);
   const [cvFeedback, setCvFeedback] = useState('');
   const [cvPreviewUrl, setCvPreviewUrl] = useState('');
+  const [avatarPct, setAvatarPct] = useState(0);
+  const [avatarFeedback, setAvatarFeedback] = useState('');
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState(
+    sanitizeAssetUrl(profile.avatarStoragePath) || '/assets/profile.png'
+  );
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -153,6 +168,56 @@ export default function ProfileTab({
       setCvFeedback('CV actualizado en S3 y vinculado al sitio público.');
     } catch (error) {
       setCvFeedback(error instanceof Error ? error.message : 'Error al subir CV a S3.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
+      setAvatarFeedback(
+        'Formato inválido. Usa únicamente JPG, PNG o WebP (SVG bloqueado por seguridad).'
+      );
+      return;
+    }
+
+    if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
+      setAvatarFeedback('La imagen debe ser mayor a 0 bytes y menor a 6 MB.');
+      return;
+    }
+
+    if (isPreview || !isStorageLive) {
+      setAvatarFeedback(
+        'S3 se activa al conectar un bucket en Amplify Console → Integrations → Amazon S3 (BUCKET_NAME).'
+      );
+      return;
+    }
+
+    const extMap: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+    };
+    const ext = extMap[file.type] ?? 'jpg';
+    const path = `public/media/avatar/${Date.now()}-profile.${ext}`;
+
+    setBusy(true);
+    setAvatarFeedback('Subiendo foto de perfil a Amazon S3...');
+    try {
+      const savedPath = await uploadPortfolioAsset(path, file, file.type, (pct) =>
+        setAvatarPct(pct)
+      );
+      const updated: SiteProfileData = { ...draft, avatarStoragePath: savedPath };
+      setDraft(updated);
+      await onSave(updated);
+      const url = await resolveAssetUrl(savedPath);
+      if (url) setAvatarPreviewUrl(sanitizeAssetUrl(url) || '/assets/profile.png');
+      setAvatarFeedback('Foto de perfil actualizada en S3 y publicada.');
+    } catch (error) {
+      setAvatarFeedback(error instanceof Error ? error.message : 'Error al subir foto a S3.');
     } finally {
       setBusy(false);
     }
@@ -448,6 +513,52 @@ export default function ProfileTab({
             {formError && <div className="alert alert-danger">{formError}</div>}
 
             <div className="upload-box">
+              <div className="avatar-upload-row">
+                <img
+                  src={avatarPreviewUrl}
+                  alt={draft.fullName}
+                  className="avatar-upload-thumb"
+                  width={72}
+                  height={72}
+                />
+                <div style={{ display: 'grid', gap: 6, flex: 1, minWidth: 200 }}>
+                  <strong
+                    style={{
+                      fontSize: '0.94rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 7,
+                    }}
+                  >
+                    <ImagePlus size={16} style={{ color: 'var(--accent)' }} />
+                    Foto de perfil (Avatar) · JPG/PNG/WebP · máx. 6 MB
+                  </strong>
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    Ruta actual:{' '}
+                    <code className="mono" style={{ wordBreak: 'break-all' }}>
+                      {draft.avatarStoragePath || '/assets/profile.png'}
+                    </code>
+                  </p>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleAvatarUpload}
+                  />
+                </div>
+              </div>
+              {avatarPct > 0 && avatarPct < 100 && (
+                <div className="progress-bar">
+                  <div className="progress-fill" style={{ width: `${avatarPct}%` }} />
+                </div>
+              )}
+              {avatarFeedback && (
+                <span style={{ fontSize: '0.82rem', color: 'var(--accent)' }}>
+                  {avatarFeedback}
+                </span>
+              )}
+            </div>
+
+            <div className="upload-box">
               <div style={{ display: 'grid', gap: 8 }}>
                 <strong
                   style={{
@@ -692,6 +803,20 @@ export default function ProfileTab({
               <div className="sec-posture-item ok">
                 <strong>QR 100% local</strong>
                 <span>El secreto TOTP no sale del navegador</span>
+              </div>
+              <div className="sec-posture-item ok">
+                <strong>security.txt (RFC 9116)</strong>
+                <span>/.well-known/security.txt activo</span>
+              </div>
+              <div className={`sec-posture-item ${isLeadNotifyLive ? 'ok' : 'warn'}`}>
+                <strong>
+                  {isLeadNotifyLive ? 'Alertas de leads activas' : 'Alertas opcionales'}
+                </strong>
+                <span>
+                  {isLeadNotifyLive
+                    ? 'Telegram / Webhook HTTPS verificado'
+                    : 'Configura NOTIFY_TELEGRAM_* o NOTIFY_WEBHOOK_URL'}
+                </span>
               </div>
             </div>
           </div>

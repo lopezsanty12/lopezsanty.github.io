@@ -209,7 +209,62 @@ async function main() {
       );
     });
 
-    console.log(`\nALL ${results.length}/10 HTTP SECURITY ASSERTIONS PASSED`);
+    await runCheck(
+      '11. GET /.well-known/security.txt returns RFC 9116 disclosure file',
+      async () => {
+        const res = await fetch(`${BASE_URL}/.well-known/security.txt`);
+        assert.equal(res.status, 200);
+        assertOwaspHeaders(res.headers, 'GET /.well-known/security.txt');
+        const body = await res.text();
+        assert.ok(body.includes('Contact: mailto:slopez@lopezsanty.com'));
+        assert.ok(body.includes('Expires:'));
+      }
+    );
+
+    await runCheck('12. GET /assets/og-brand-card.png serves valid PNG magic bytes', async () => {
+      const res = await fetch(`${BASE_URL}/assets/og-brand-card.png`);
+      assert.equal(res.status, 200);
+      assert.ok((res.headers.get('content-type') ?? '').includes('image/png'));
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      assert.ok(bytes.length > 10_000, `Expected non-trivial PNG size, got ${bytes.length}`);
+      assert.equal(bytes[0], 0x89);
+      assert.equal(bytes[1], 0x50);
+      assert.equal(bytes[2], 0x4e);
+      assert.equal(bytes[3], 0x47);
+    });
+
+    await runCheck(
+      '13. GET /sitemap.xml lists home plus all published /projects/[slug] pages',
+      async () => {
+        const res = await fetch(`${BASE_URL}/sitemap.xml`);
+        assert.equal(res.status, 200);
+        const xml = await res.text();
+        assert.ok(xml.includes('https://lopezsanty.com'));
+        assert.ok(xml.includes('/projects/rsh-data-streaming-platform'));
+        const locCount = (xml.match(/<loc>/g) ?? []).length;
+        assert.ok(locCount >= 5, `Expected at least 5 sitemap URLs, got ${locCount}`);
+      }
+    );
+
+    await runCheck(
+      '14. GET /projects/rsh-data-streaming-platform returns 200 with CreativeWork JSON-LD & OWASP headers',
+      async () => {
+        const res = await fetch(`${BASE_URL}/projects/rsh-data-streaming-platform`);
+        assert.equal(res.status, 200);
+        assertOwaspHeaders(res.headers, 'GET /projects/rsh-data-streaming-platform');
+        const html = await res.text();
+        assert.ok(html.includes('application/ld+json'));
+        assert.ok(html.includes('CreativeWork'));
+        assert.ok(html.includes('og:title'));
+      }
+    );
+
+    await runCheck('15. GET /projects/slug-que-no-existe-404 returns 404', async () => {
+      const res = await fetch(`${BASE_URL}/projects/slug-que-no-existe-404`);
+      assert.equal(res.status, 404);
+    });
+
+    console.log(`\nALL ${results.length}/15 HTTP SECURITY & SEO ASSERTIONS PASSED`);
   } catch (err) {
     exitCode = 1;
     console.error('\nHTTP SECURITY VERIFICATION FAILED:\n', err);

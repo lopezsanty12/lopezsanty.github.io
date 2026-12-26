@@ -91,6 +91,8 @@ export default function ContactSection({ locale, profile, services }: ContactSec
     message
   );
 
+  const availability = pickLocale(locale, profile.availabilityEs, profile.availabilityEn);
+
   return (
     <section id="contact" className="section">
       <div className="container">
@@ -102,6 +104,16 @@ export default function ContactSection({ locale, profile, services }: ContactSec
 
         <div className="contact-grid">
           <div className="contact-rows">
+            {availability && (
+              <div className="contact-row">
+                <div className="info-label">{t.availabilityLabel}</div>
+                <div className="availability-row">
+                  <span className="availability-dot" aria-hidden="true" />
+                  <span>{availability}</span>
+                </div>
+              </div>
+            )}
+
             <div className="contact-row">
               <div className="info-label">{t.emailLabel}</div>
               <div className="email-row">

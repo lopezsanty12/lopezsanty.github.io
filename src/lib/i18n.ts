@@ -73,6 +73,10 @@ export const UI_COPY = {
       modalClose: 'Cerrar',
       modalPrivateNote: 'Caso de arquitectura · entorno privado',
       backToProjects: 'Volver a proyectos',
+      copyLink: 'Copiar enlace',
+      linkCopied: 'Enlace copiado',
+      openPage: 'Abrir página',
+      otherCases: 'Otros casos de estudio',
       empty: 'No hay proyectos publicados en esta categoría todavía.',
     },
     experience: {
@@ -97,6 +101,7 @@ export const UI_COPY = {
       title: 'Conversemos sobre tu próximo proyecto',
       subtitle:
         'Disponible para consultoría técnica, arquitectura cloud y de datos, automatización DevOps y desarrollo de soluciones a medida.',
+      availabilityLabel: 'Disponibilidad',
       emailLabel: 'Correo electrónico',
       websiteLabel: 'Sitio web',
       copyEmail: 'Copiar',
@@ -202,6 +207,10 @@ export const UI_COPY = {
       modalClose: 'Close',
       modalPrivateNote: 'Architecture case · private environment',
       backToProjects: 'Back to projects',
+      copyLink: 'Copy link',
+      linkCopied: 'Link copied',
+      openPage: 'Open page',
+      otherCases: 'More case studies',
       empty: 'No published projects in this category yet.',
     },
     experience: {
@@ -226,6 +235,7 @@ export const UI_COPY = {
       title: "Let's discuss your next project",
       subtitle:
         'Available for technical consulting, cloud and data architecture, DevOps automation, and custom software engineering.',
+      availabilityLabel: 'Availability',
       emailLabel: 'Email',
       websiteLabel: 'Website',
       copyEmail: 'Copy',

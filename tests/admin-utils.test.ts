@@ -5,6 +5,7 @@ import {
   filterAdminMessages,
   formatRelativeDateEs,
   getInitials,
+  swapSortOrder,
 } from '../src/lib/admin-utils.ts';
 import type { ContactMessageData } from '../src/lib/types.ts';
 
@@ -83,4 +84,42 @@ test('getInitials returns up to two uppercase initials safely', () => {
   assert.equal(getInitials('Ana Sofia Perez'), 'AP');
   assert.equal(getInitials('Santiago'), 'SA');
   assert.equal(getInitials('   '), '?');
+});
+
+test('swapSortOrder swaps adjacent items, normalizes sortOrder, and guards boundaries', () => {
+  const items = [
+    { id: 'a', sortOrder: 10 },
+    { id: 'b', sortOrder: 20 },
+    { id: 'c', sortOrder: 30 },
+  ];
+
+  assert.equal(swapSortOrder(items, 0, 'up'), null);
+  assert.equal(swapSortOrder(items, 2, 'down'), null);
+  assert.equal(swapSortOrder(items, -1, 'down'), null);
+
+  const moveDown = swapSortOrder(items, 0, 'down');
+  assert.ok(moveDown);
+  assert.deepEqual(
+    moveDown.next.map((x) => [x.id, x.sortOrder]),
+    [
+      ['b', 1],
+      ['a', 2],
+      ['c', 3],
+    ]
+  );
+  assert.deepEqual(
+    moveDown.swapped.map((x) => x.id),
+    ['b', 'a']
+  );
+
+  const moveUp = swapSortOrder(items, 2, 'up');
+  assert.ok(moveUp);
+  assert.deepEqual(
+    moveUp.next.map((x) => [x.id, x.sortOrder]),
+    [
+      ['a', 1],
+      ['c', 2],
+      ['b', 3],
+    ]
+  );
 });

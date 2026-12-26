@@ -8,6 +8,7 @@ import {
   verifyAdminCookieHeader,
   verifyAdminToken,
 } from '@/lib/backend-server';
+import { notifyNewContactLead } from '@/lib/notifications';
 import { createSlidingWindowLimiter, stripControlChars } from '@/lib/security';
 import type { Locale } from '@/lib/types';
 
@@ -107,6 +108,15 @@ export async function submitContactMessageAction(
       return { ok: false, errorCode: 'SERVER_ERROR' };
     }
 
+    await notifyNewContactLead({
+      name,
+      email,
+      organization,
+      serviceInterest,
+      locale,
+      message,
+    });
+
     return { ok: true, mode: 'live' };
   } catch (error) {
     console.error('[actions] Failed to persist contact_messages row:', error);
@@ -131,5 +141,7 @@ export async function revalidatePortfolioAction(accessToken?: string): Promise<{
   }
 
   revalidatePath('/');
+  revalidatePath('/projects', 'layout');
+  revalidatePath('/sitemap.xml');
   return { ok: true };
 }

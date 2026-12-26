@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { ExternalLink, Github, X } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight, Check, ExternalLink, Github, Share2, X } from 'lucide-react';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import { sanitizeAssetUrl, sanitizeHttpUrl } from '@/lib/security';
 import type { Locale, ProjectData } from '@/lib/types';
@@ -17,8 +18,10 @@ interface ProjectModalProps {
 export default function ProjectModal({ locale, project, coverUrl, onClose }: ProjectModalProps) {
   const t = UI_COPY[locale].projects;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
+    setCopiedLink(false);
     if (!project) return;
     if (scrollRef.current) {
       scrollRef.current.scrollTop = 0;
@@ -48,6 +51,17 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
   const safeRepoUrl = sanitizeHttpUrl(project.repoUrl);
   const safeLiveUrl = sanitizeHttpUrl(project.liveUrl);
 
+  const handleCopyCaseLink = async () => {
+    try {
+      const shareUrl = `${window.location.origin}/projects/${encodeURIComponent(project.slug)}`;
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2200);
+    } catch {
+      setCopiedLink(false);
+    }
+  };
+
   return (
     <div
       className="modal-backdrop"
@@ -66,15 +80,26 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
             <span className="modal-cat-pill">{t.filters[project.category]}</span>
             <span className="modal-year">{project.year}</span>
           </div>
-          <button
-            type="button"
-            className="modal-close"
-            id="project-modal-close"
-            onClick={onClose}
-            aria-label={t.modalClose}
-          >
-            <X size={18} />
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void handleCopyCaseLink()}
+              aria-label={t.copyLink}
+            >
+              {copiedLink ? <Check size={14} /> : <Share2 size={14} />}
+              {copiedLink ? t.linkCopied : t.copyLink}
+            </button>
+            <button
+              type="button"
+              className="modal-close"
+              id="project-modal-close"
+              onClick={onClose}
+              aria-label={t.modalClose}
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         <div className="modal-scroll" ref={scrollRef}>
@@ -131,6 +156,13 @@ export default function ProjectModal({ locale, project, coverUrl, onClose }: Pro
 
         <div className="modal-actions">
           <div className="modal-actions-links">
+            <Link
+              href={`/projects/${encodeURIComponent(project.slug)}`}
+              className="btn btn-secondary btn-sm"
+            >
+              {t.openPage}
+              <ArrowUpRight size={14} />
+            </Link>
             {safeRepoUrl && (
               <a
                 href={safeRepoUrl}

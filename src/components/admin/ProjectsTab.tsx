@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ImagePlus, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ImagePlus, Plus, Save, Trash2 } from 'lucide-react';
 import { uploadPortfolioAsset } from '@/lib/backend-client';
 import { MAX_UPLOAD_BYTES, sanitizeHttpUrl } from '@/lib/security';
 import type { ProjectCategory, ProjectData } from '@/lib/types';
@@ -10,6 +10,7 @@ interface ProjectsTabProps {
   projects: ProjectData[];
   isStorageLive: boolean;
   isPreview: boolean;
+  onReorder?: (index: number, direction: 'up' | 'down') => Promise<void>;
   onSave: (project: ProjectData) => Promise<void>;
   onDelete: (project: ProjectData) => Promise<void>;
 }
@@ -45,6 +46,7 @@ export default function ProjectsTab({
   projects,
   isStorageLive,
   isPreview,
+  onReorder,
   onSave,
   onDelete,
 }: ProjectsTabProps) {
@@ -199,32 +201,58 @@ export default function ProjectsTab({
         </div>
 
         <div className="admin-list">
-          {projects.map((item) => {
+          {projects.map((item, idx) => {
             const key = item.id ?? item.slug;
             return (
-              <button
-                key={key}
-                type="button"
-                className={`admin-list-item ${selectedKey === key ? 'selected' : ''}`}
-                onClick={() => selectProject(item)}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    alignItems: 'center',
-                  }}
+              <div key={key} className="admin-reorder-row">
+                <button
+                  type="button"
+                  className={`admin-list-item ${selectedKey === key ? 'selected' : ''}`}
+                  onClick={() => selectProject(item)}
                 >
-                  <strong style={{ fontSize: '0.92rem' }}>{item.titleEs || item.titleEn}</strong>
-                  <span className={`status-badge ${item.published ? 'live' : 'neutral'}`}>
-                    {item.published ? 'ON' : 'OFF'}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <strong style={{ fontSize: '0.92rem' }}>{item.titleEs || item.titleEn}</strong>
+                    <span className={`status-badge ${item.published ? 'live' : 'neutral'}`}>
+                      {item.published ? 'ON' : 'OFF'}
+                    </span>
+                  </div>
+                  <span
+                    className="mono"
+                    style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}
+                  >
+                    {item.category} · {item.year}
                   </span>
-                </div>
-                <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                  {item.category} · {item.year}
-                </span>
-              </button>
+                </button>
+                {onReorder && (
+                  <div className="admin-reorder-group">
+                    <button
+                      type="button"
+                      className="admin-reorder-btn"
+                      disabled={busy || idx === 0}
+                      aria-label={`Subir ${item.titleEs || item.titleEn}`}
+                      onClick={() => void onReorder(idx, 'up')}
+                    >
+                      <ArrowUp size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-reorder-btn"
+                      disabled={busy || idx === projects.length - 1}
+                      aria-label={`Bajar ${item.titleEs || item.titleEn}`}
+                      onClick={() => void onReorder(idx, 'down')}
+                    >
+                      <ArrowDown size={15} />
+                    </button>
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>

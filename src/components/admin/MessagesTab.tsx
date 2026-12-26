@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  CheckCheck,
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
   Mail,
   Save,
   Search,
@@ -19,12 +21,14 @@ import {
   getInitials,
 } from '@/lib/admin-utils';
 import { ADMIN_STATUS_LABELS } from '@/lib/i18n';
-import { sanitizeMailtoHref } from '@/lib/security';
+import { sanitizeMailtoHref, serializeMessagesToSafeCsv } from '@/lib/security';
 import type { ContactMessageData, MessageStatus } from '@/lib/types';
 
 interface MessagesTabProps {
   messages: ContactMessageData[];
   onUpdate: (msg: ContactMessageData, status: MessageStatus, adminNotes: string) => Promise<void>;
+  onAutoRead?: (msg: ContactMessageData) => Promise<void>;
+  onMarkAllRead?: () => Promise<void>;
   onDelete: (msg: ContactMessageData) => Promise<void>;
 }
 
@@ -37,7 +41,13 @@ function badgeToneForStatus(status: MessageStatus): string {
   return 'neutral';
 }
 
-export default function MessagesTab({ messages, onUpdate, onDelete }: MessagesTabProps) {
+export default function MessagesTab({
+  messages,
+  onUpdate,
+  onAutoRead,
+  onMarkAllRead,
+  onDelete,
+}: MessagesTabProps) {
   const [filter, setFilter] = useState<'ALL' | MessageStatus>('ALL');
   const [query, setQuery] = useState('');
   const [mobileView, setMobileView] = useState<'list' | 'detail'>('list');
@@ -71,11 +81,30 @@ export default function MessagesTab({ messages, onUpdate, onDelete }: MessagesTa
 
   const handleSelect = (msg: ContactMessageData) => {
     setSelectedId(msg.id ?? '');
-    setDraftStatus(msg.status);
+    const nextStatus: MessageStatus = msg.status === 'NEW' ? 'READ' : msg.status;
+    setDraftStatus(nextStatus);
     setDraftNotes(msg.adminNotes);
     setConfirmDelete(false);
     setMobileView('detail');
     window.scrollTo({ top: 0, behavior: 'instant' });
+    if (msg.status === 'NEW' && onAutoRead) {
+      void onAutoRead(msg);
+    }
+  };
+
+  const handleExportCsv = () => {
+    if (filtered.length === 0) return;
+    const csv = serializeMessagesToSafeCsv(filtered);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `mensajes-lopezsanty-${dateStamp}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   };
 
   const handleCopyEmail = async (email: string) => {
@@ -185,6 +214,35 @@ export default function MessagesTab({ messages, onUpdate, onDelete }: MessagesTa
               </button>
             );
           })}
+        </div>
+
+        <div className="admin-inbox-toolbar">
+          <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            {filtered.length} {filtered.length === 1 ? 'resultado' : 'resultados'}
+          </span>
+          <div className="admin-inbox-actions">
+            {counts.NEW > 0 && onMarkAllRead && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => void onMarkAllRead()}
+              >
+                <CheckCheck size={14} />
+                Marcar leídos ({counts.NEW})
+              </button>
+            )}
+            <button
+              type="button"
+              id="admin-export-csv-btn"
+              className="btn btn-ghost btn-sm"
+              onClick={handleExportCsv}
+              disabled={filtered.length === 0}
+              title="Exportar mensajes visibles en CSV seguro (protegido contra fórmulas)"
+            >
+              <Download size={14} />
+              Exportar CSV
+            </button>
+          </div>
         </div>
       </div>
 

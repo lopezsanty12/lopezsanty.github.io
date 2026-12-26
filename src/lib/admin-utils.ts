@@ -102,3 +102,33 @@ export function getInitials(name: string): string {
   }
   return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
+
+/**
+ * Swaps an item with its neighbor and returns a new list with normalized sequential sortOrder (1..N).
+ * Returns null if the move is out of bounds.
+ */
+export function swapSortOrder<T extends { sortOrder: number }>(
+  items: T[],
+  index: number,
+  direction: 'up' | 'down'
+): { next: T[]; swapped: [T, T] } | null {
+  const targetIndex = direction === 'up' ? index - 1 : index + 1;
+  if (index < 0 || index >= items.length || targetIndex < 0 || targetIndex >= items.length) {
+    return null;
+  }
+
+  const reordered = items.slice();
+  const moved = reordered[index];
+  reordered[index] = reordered[targetIndex];
+  reordered[targetIndex] = moved;
+
+  const next = reordered.map((item, idx) => ({
+    ...item,
+    sortOrder: idx + 1,
+  }));
+
+  return {
+    next,
+    swapped: [next[index], next[targetIndex]],
+  };
+}

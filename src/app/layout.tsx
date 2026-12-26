@@ -32,14 +32,21 @@ export const metadata: Metadata = {
     title: 'Santiago López — Data & Cloud Architect · Backend Engineer',
     description:
       'Data platforms, streaming architecture, observability, and AWS cloud engineering.',
-    images: ['/assets/project-web-infra.jpg'],
+    images: [
+      {
+        url: '/assets/og-brand-card.png',
+        width: 1200,
+        height: 630,
+        alt: 'Santiago López — Data & Cloud Architect · Backend Engineer',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Santiago López — Data & Cloud Architect · Backend Engineer',
     description:
       'Data platforms, streaming architecture, observability, and AWS cloud engineering.',
-    images: ['/assets/project-web-infra.jpg'],
+    images: ['/assets/og-brand-card.png'],
   },
   robots: {
     index: true,

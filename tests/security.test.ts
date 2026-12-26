@@ -7,10 +7,13 @@ import {
   escapeJsonLd,
   evaluatePasswordStrength,
   isMimeCompatibleWithPath,
+  isSafeExternalWebhookUrl,
   isSafeStoragePath,
   sanitizeAssetUrl,
+  sanitizeCsvCell,
   sanitizeHttpUrl,
   sanitizeMailtoHref,
+  serializeMessagesToSafeCsv,
   stripControlChars,
 } from '../src/lib/security.ts';
 
@@ -171,4 +174,73 @@ test('createSlidingWindowLimiter enforces limits, slides window, and bounds memo
   limiter.check('ip-3', 1200);
   limiter.check('ip-4', 1200);
   assert.ok(limiter.size() <= 3);
+});
+
+test('sanitizeCsvCell neutralizes OWASP formula injection and escapes quotes', () => {
+  assert.equal(sanitizeCsvCell('=CMD|"/C calc"!A0'), '"\'=CMD|""/C calc""!A0"');
+  assert.equal(sanitizeCsvCell('+1+1'), '"\'+1+1"');
+  assert.equal(sanitizeCsvCell('-2+3'), '"\'-2+3"');
+  assert.equal(sanitizeCsvCell('@SUM(1+1)'), '"\'@SUM(1+1)"');
+  assert.equal(sanitizeCsvCell('  =HYPERLINK("http://evil")'), '"\'  =HYPERLINK(""http://evil"")"');
+  assert.equal(sanitizeCsvCell('\t=1+1'), '"\'\t=1+1"');
+  assert.equal(sanitizeCsvCell('Normal "quoted", text\nline2'), '"Normal ""quoted"", text\nline2"');
+  assert.equal(sanitizeCsvCell(null), '""');
+});
+
+test('serializeMessagesToSafeCsv prepends UTF-8 BOM, headers, and neutralized rows', () => {
+  const csv = serializeMessagesToSafeCsv([
+    {
+      createdAt: '2026-12-26T10:00:00Z',
+      status: 'NEW',
+      name: '=evil',
+      email: 'test@example.com',
+      organization: 'Org, Inc.',
+      serviceInterest: 'Cloud & DevOps',
+      locale: 'es',
+      message: 'Hola\nMundo',
+      adminNotes: '+note',
+    },
+  ]);
+  assert.ok(csv.startsWith('\uFEFF'));
+  const lines = csv.slice(1).split('\r\n');
+  assert.equal(
+    lines[0],
+    '"Fecha","Estado","Nombre","Correo","Organización","Servicio","Idioma","Mensaje","Notas"'
+  );
+  assert.ok(lines[1].includes('"\'=evil"'));
+  assert.ok(lines[1].includes('"Org, Inc."'));
+  assert.ok(lines[1].includes('"\'+note"'));
+});
+
+test('isSafeExternalWebhookUrl permits public https webhooks and blocks SSRF targets', () => {
+  assert.equal(isSafeExternalWebhookUrl('https://hooks.slack.com/services/T0/B0/XX'), true);
+  assert.equal(isSafeExternalWebhookUrl('https://discord.com/api/webhooks/123/abc'), true);
+  assert.equal(isSafeExternalWebhookUrl('https://notify.example.com:443/hook'), true);
+
+  const blocked = [
+    '',
+    'http://hooks.slack.com/services/T0/B0/XX',
+    'https://localhost/hook',
+    'https://sub.localhost/hook',
+    'https://service.local/hook',
+    'https://metadata.internal/hook',
+    'https://127.0.0.1/hook',
+    'https://0.0.0.0/hook',
+    'https://169.254.169.254/latest/meta-data',
+    'https://10.0.0.1/hook',
+    'https://172.16.0.5/hook',
+    'https://172.31.255.10/hook',
+    'https://192.168.1.10/hook',
+    'https://100.64.0.1/hook',
+    'https://[::1]/hook',
+    'https://[fe80::1]/hook',
+    'https://2130706433/hook',
+    'https://0x7f000001/hook',
+    'https://user:pass@hooks.slack.com/services/T0',
+    'https://hooks.slack.com:8443/services/T0',
+    'not-a-url',
+  ];
+  for (const candidate of blocked) {
+    assert.equal(isSafeExternalWebhookUrl(candidate), false, `expected blocked: ${candidate}`);
+  }
 });

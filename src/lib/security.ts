@@ -321,3 +321,127 @@ export function createSlidingWindowLimiter(opts: {
     },
   };
 }
+
+const CSV_FORMULA_TRIGGER = /^[\s\u0000-\u001F]*[=+\-@\t\r]/;
+
+/**
+ * Neutralizes OWASP CSV / Spreadsheet Formula Injection (CWE-1236) by prefixing
+ * values starting with =, +, -, @, tab, or CR (even after whitespace) with a single quote.
+ */
+export function sanitizeCsvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const normalized = raw.replace(/\r\n?/g, '\n').replace(/\u0000/g, '');
+  const neutralized = CSV_FORMULA_TRIGGER.test(normalized) ? `'${normalized}` : normalized;
+  const escaped = neutralized.replace(/"/g, '""');
+  return `"${escaped}"`;
+}
+
+export interface CsvExportableMessage {
+  createdAt?: string;
+  status: string;
+  name: string;
+  email: string;
+  organization?: string;
+  serviceInterest?: string;
+  locale: string;
+  message: string;
+  adminNotes?: string;
+}
+
+/**
+ * Serializes admin contact messages into an Excel-safe UTF-8 CSV with BOM
+ * and formula-injection neutralization on every cell.
+ */
+export function serializeMessagesToSafeCsv(messages: CsvExportableMessage[]): string {
+  const header = [
+    'Fecha',
+    'Estado',
+    'Nombre',
+    'Correo',
+    'Organización',
+    'Servicio',
+    'Idioma',
+    'Mensaje',
+    'Notas',
+  ]
+    .map(sanitizeCsvCell)
+    .join(',');
+
+  const rows = messages.map((msg) =>
+    [
+      msg.createdAt ?? '',
+      msg.status,
+      msg.name,
+      msg.email,
+      msg.organization ?? '',
+      msg.serviceInterest ?? '',
+      msg.locale,
+      msg.message,
+      msg.adminNotes ?? '',
+    ]
+      .map(sanitizeCsvCell)
+      .join(',')
+  );
+
+  return `\uFEFF${[header, ...rows].join('\r\n')}`;
+}
+
+function isPrivateOrReservedIpv4(hostname: string): boolean {
+  const match = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!match) return false;
+  const octets = match.slice(1).map(Number);
+  if (octets.some((n) => n < 0 || n > 255)) return true;
+  const [a, b] = octets;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return false;
+}
+
+/**
+ * Validates outbound webhook URLs against SSRF targets: requires strict https:,
+ * no embedded credentials, port empty or 443, and blocks localhost / internal /
+ * loopback / link-local / private IP literals.
+ */
+export function isSafeExternalWebhookUrl(rawUrl: string | null | undefined): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password) return false;
+  if (parsed.port && parsed.port !== '443') return false;
+
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+  if (!host) return false;
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return false;
+  }
+  // Reject IPv6 literals (including bracketed [::1], [fc..], [fe80..])
+  if (host.includes(':') || host.startsWith('[') || host.endsWith(']')) {
+    return false;
+  }
+  // Reject hex or integer IP obfuscation (e.g. 0x7f000001, 2130706433)
+  if (/^0x/i.test(host) || /^\d+$/.test(host)) {
+    return false;
+  }
+  if (isPrivateOrReservedIpv4(host)) {
+    return false;
+  }
+
+  return true;
+}

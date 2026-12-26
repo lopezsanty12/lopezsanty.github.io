@@ -1,0 +1,5 @@
+Contact: mailto:slopez@lopezsanty.com
+Expires: 2027-12-26T00:00:00.000Z
+Preferred-Languages: es, en
+Canonical: https://lopezsanty.com/.well-known/security.txt
+Policy: https://lopezsanty.com/#contact

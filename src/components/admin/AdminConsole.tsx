@@ -17,6 +17,7 @@ import {
 import { revalidatePortfolioAction } from '@/app/actions';
 import BrandLogo from '@/components/BrandLogo';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { swapSortOrder } from '@/lib/admin-utils';
 import { getBackendClient } from '@/lib/backend-client';
 import {
   educationToRow,
@@ -27,9 +28,11 @@ import {
   mapProfileRow,
   mapProjectRow,
   mapServiceRow,
+  mapSkillCategoryRow,
   profileToRow,
   projectToRow,
   serviceToRow,
+  skillCategoryToRow,
 } from '@/lib/backend-mappers';
 import { PREVIEW_SAMPLE_MESSAGES } from '@/lib/seed-data';
 import type {
@@ -40,6 +43,7 @@ import type {
   ProjectData,
   ServiceData,
   SiteProfileData,
+  SkillCategoryData,
   Theme,
 } from '@/lib/types';
 import AdminAuthGate from './AdminAuthGate';
@@ -58,6 +62,7 @@ interface AdminConsoleProps {
   initialSeed: PortfolioData;
   isAmplifyLive: boolean;
   isStorageLive: boolean;
+  isLeadNotifyLive: boolean;
 }
 
 function throwIfError(error: { message?: string } | null | undefined, fallback: string) {
@@ -70,6 +75,7 @@ export default function AdminConsole({
   initialSeed,
   isAmplifyLive,
   isStorageLive,
+  isLeadNotifyLive,
 }: AdminConsoleProps) {
   const [session, setSession] = useState<{ email: string; isPreview: boolean } | null>(null);
   const [lockNotice, setLockNotice] = useState<string>('');
@@ -106,6 +112,9 @@ export default function AdminConsole({
   const [projects, setProjects] = useState<ProjectData[]>(initialSeed.projects);
   const [experiences, setExperiences] = useState<ExperienceData[]>(initialSeed.experiences);
   const [education, setEducation] = useState<EducationData[]>(initialSeed.education);
+  const [skillCategories, setSkillCategories] = useState<SkillCategoryData[]>(
+    initialSeed.skillCategories
+  );
   const [messages, setMessages] = useState<ContactMessageData[]>(PREVIEW_SAMPLE_MESSAGES);
 
   const notify = useCallback((msg: string, kind: 'ok' | 'danger' = 'ok') => {
@@ -134,12 +143,13 @@ export default function AdminConsole({
   const loadLiveRecords = useCallback(async () => {
     const client = getBackendClient();
 
-    const [pRes, sRes, prRes, exRes, edRes, mRes] = await Promise.all([
+    const [pRes, sRes, prRes, exRes, edRes, skRes, mRes] = await Promise.all([
       client.from('site_profile').select('*').limit(1),
       client.from('service_items').select('*').order('sort_order', { ascending: true }),
       client.from('project_items').select('*').order('sort_order', { ascending: true }),
       client.from('experience_items').select('*').order('sort_order', { ascending: true }),
       client.from('education_items').select('*').order('sort_order', { ascending: true }),
+      client.from('skill_categories').select('*').order('sort_order', { ascending: true }),
       client.from('contact_messages').select('*').order('created_at', { ascending: false }),
     ]);
 
@@ -148,6 +158,7 @@ export default function AdminConsole({
     throwIfError(prRes.error, 'Error leyendo project_items.');
     throwIfError(exRes.error, 'Error leyendo experience_items.');
     throwIfError(edRes.error, 'Error leyendo education_items.');
+    throwIfError(skRes.error, 'Error leyendo skill_categories.');
     throwIfError(mRes.error, 'Error leyendo contact_messages.');
 
     const rp = Array.isArray(pRes.data)
@@ -185,6 +196,14 @@ export default function AdminConsole({
       setEducation(
         (edRes.data as Record<string, unknown>[])
           .map((item) => mapEducationRow(item))
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+      );
+    }
+
+    if (Array.isArray(skRes.data)) {
+      setSkillCategories(
+        (skRes.data as Record<string, unknown>[])
+          .map((item) => mapSkillCategoryRow(item))
           .sort((a, b) => a.sortOrder - b.sortOrder)
       );
     }
@@ -283,6 +302,46 @@ export default function AdminConsole({
     );
   }
 
+  async function persistSwap<T extends { id?: string; sortOrder: number }>(
+    table: string,
+    items: T[],
+    index: number,
+    direction: 'up' | 'down',
+    setItems: (next: T[]) => void,
+    label: string
+  ) {
+    const result = swapSortOrder(items, index, direction);
+    if (!result) return;
+    setItems(result.next);
+
+    if (session?.isPreview) {
+      notify(`Orden de ${label} actualizado (vista previa).`);
+      return;
+    }
+
+    try {
+      const client = getBackendClient();
+      const [first, second] = result.swapped;
+      const updates = [first, second]
+        .filter((item) => Boolean(item.id))
+        .map((item) =>
+          client
+            .from(table)
+            .update({ sort_order: item.sortOrder, updated_at: new Date().toISOString() })
+            .eq('id', item.id as string)
+        );
+      const responses = await Promise.all(updates);
+      for (const res of responses) {
+        throwIfError(res.error, `No se pudo actualizar el orden de ${label}.`);
+      }
+      await revalidateWithSession();
+      notify(`Orden de ${label} actualizado.`);
+    } catch (error) {
+      setItems(items);
+      notify(error instanceof Error ? error.message : `Error reordenando ${label}.`, 'danger');
+    }
+  }
+
   const unreadCount = messages.filter((item) => item.status === 'NEW').length;
   const showTwoFactorWarn = !session.isPreview && isAmplifyLive && !twoFactorEnabled;
 
@@ -315,7 +374,7 @@ export default function AdminConsole({
     },
     {
       id: 'trajectory',
-      label: 'Trayectoria',
+      label: 'Trayectoria & Stack',
       shortLabel: 'Trayec.',
       icon: <Briefcase size={18} />,
     },
@@ -444,6 +503,40 @@ export default function AdminConsole({
               );
               notify('Estado del mensaje actualizado.');
             }}
+            onAutoRead={async (msg) => {
+              if (msg.status !== 'NEW') return;
+              if (!session.isPreview && msg.id) {
+                const { error } = await getBackendClient()
+                  .from('contact_messages')
+                  .update({ status: 'READ' })
+                  .eq('id', msg.id);
+                if (error) return;
+              }
+              setMessages((prev) =>
+                prev.map((m) => (m.id === msg.id ? { ...m, status: 'READ' } : m))
+              );
+            }}
+            onMarkAllRead={async () => {
+              const unreadIds = messages
+                .filter((m) => m.status === 'NEW' && m.id)
+                .map((m) => m.id as string);
+              if (unreadIds.length === 0) return;
+              if (!session.isPreview) {
+                const client = getBackendClient();
+                const { error } = await client
+                  .from('contact_messages')
+                  .update({ status: 'READ' })
+                  .eq('status', 'NEW');
+                if (error) {
+                  notify(error.message || 'No se pudieron marcar como leídos.', 'danger');
+                  return;
+                }
+              }
+              setMessages((prev) =>
+                prev.map((m) => (m.status === 'NEW' ? { ...m, status: 'READ' } : m))
+              );
+              notify('Todos los mensajes nuevos marcados como leídos.');
+            }}
             onDelete={async (msg) => {
               if (!session.isPreview && msg.id) {
                 const { error } = await getBackendClient()
@@ -466,6 +559,9 @@ export default function AdminConsole({
             projects={projects}
             isStorageLive={isStorageLive}
             isPreview={session.isPreview}
+            onReorder={(index, direction) =>
+              persistSwap('project_items', projects, index, direction, setProjects, 'proyectos')
+            }
             onSave={async (project) => {
               if (session.isPreview) {
                 setProjects((prev) => {
@@ -521,6 +617,9 @@ export default function AdminConsole({
         {tab === 'services' && (
           <ServicesTab
             services={services}
+            onReorder={(index, direction) =>
+              persistSwap('service_items', services, index, direction, setServices, 'servicios')
+            }
             onSave={async (service) => {
               if (session.isPreview) {
                 setServices((prev) => {
@@ -577,6 +676,30 @@ export default function AdminConsole({
           <TrajectoryTab
             experiences={experiences}
             education={education}
+            skillCategories={skillCategories}
+            onReorderExperience={(index, direction) =>
+              persistSwap(
+                'experience_items',
+                experiences,
+                index,
+                direction,
+                setExperiences,
+                'experiencia'
+              )
+            }
+            onReorderEducation={(index, direction) =>
+              persistSwap('education_items', education, index, direction, setEducation, 'educación')
+            }
+            onReorderSkills={(index, direction) =>
+              persistSwap(
+                'skill_categories',
+                skillCategories,
+                index,
+                direction,
+                setSkillCategories,
+                'stack técnico'
+              )
+            }
             onSaveExperience={async (item) => {
               if (session.isPreview) {
                 setExperiences((prev) => {
@@ -681,6 +804,58 @@ export default function AdminConsole({
               }
               notify('Educación eliminada.');
             }}
+            onSaveSkillCategory={async (item) => {
+              if (session.isPreview) {
+                setSkillCategories((prev) => {
+                  const exists = prev.some(
+                    (s) => (s.id ?? s.sortOrder) === (item.id ?? item.sortOrder)
+                  );
+                  return exists
+                    ? prev.map((s) =>
+                        (s.id ?? s.sortOrder) === (item.id ?? item.sortOrder) ? item : s
+                      )
+                    : [...prev, { ...item, id: `preview-${Date.now()}` }];
+                });
+                notify('Categoría de stack guardada en vista previa.');
+                return;
+              }
+              try {
+                const client = getBackendClient();
+                const row = skillCategoryToRow(item);
+                const res = item.id
+                  ? await client.from('skill_categories').update(row).eq('id', item.id)
+                  : await client.from('skill_categories').insert(row);
+                throwIfError(res.error, 'No se pudo guardar la categoría de stack.');
+                await revalidateWithSession();
+                await loadLiveRecords();
+                notify('Stack técnico actualizado.');
+              } catch (error) {
+                notify(
+                  error instanceof Error ? error.message : 'Error guardando stack técnico.',
+                  'danger'
+                );
+                throw error;
+              }
+            }}
+            onDeleteSkillCategory={async (item) => {
+              if (!session.isPreview && item.id) {
+                const { error } = await getBackendClient()
+                  .from('skill_categories')
+                  .delete()
+                  .eq('id', item.id);
+                if (error) {
+                  notify(error.message || 'No se pudo eliminar la categoría de stack.', 'danger');
+                  return;
+                }
+                await revalidateWithSession();
+                await loadLiveRecords();
+              } else {
+                setSkillCategories((prev) =>
+                  prev.filter((s) => (s.id ?? s.sortOrder) !== (item.id ?? item.sortOrder))
+                );
+              }
+              notify('Categoría de stack eliminada.');
+            }}
           />
         )}
 
@@ -689,6 +864,7 @@ export default function AdminConsole({
             profile={profile}
             isAmplifyLive={isAmplifyLive}
             isStorageLive={isStorageLive}
+            isLeadNotifyLive={isLeadNotifyLive}
             isPreview={session.isPreview}
             onTwoFactorChange={setTwoFactorEnabled}
             onSave={async (updated) => {
@@ -748,7 +924,9 @@ export default function AdminConsole({
       {toast && (
         <div className="admin-toast-wrap" role="status" aria-live="polite">
           <div
-            className={`alert admin-toast-floating ${toastKind === 'danger' ? 'alert-danger' : 'alert-ok'}`}
+            className={`alert admin-toast-floating ${
+              toastKind === 'danger' ? 'alert-danger' : 'alert-ok'
+            }`}
           >
             <span>{toast}</span>
             <button
