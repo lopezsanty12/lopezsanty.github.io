@@ -51,6 +51,7 @@ jobs:
         run: set -o pipefail; npm run build 2>&1 | tee build.log
 
       - name: Verify HTTP security headers & API controls
+        timeout-minutes: 2
         env:
           NEXT_TELEMETRY_DISABLED: 1
         shell: bash

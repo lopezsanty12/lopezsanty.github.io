@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 
 const PORT = 3100;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-const START_TIMEOUT_MS = 20_000;
+const START_TIMEOUT_MS = 25_000;
+const NEXT_BIN = path.resolve(process.cwd(), 'node_modules', 'next', 'dist', 'bin', 'next');
 
 async function waitForServer(url, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
@@ -21,21 +23,47 @@ async function waitForServer(url, timeoutMs) {
   throw new Error(`Timed out waiting for Next.js production server at ${url}`);
 }
 
+function killProcessGroup(child, signal) {
+  if (!child || !child.pid) return;
+  try {
+    process.kill(-child.pid, signal);
+  } catch {
+    try {
+      child.kill(signal);
+    } catch {
+      // Process already exited.
+    }
+  }
+}
+
 async function stopServer(child) {
-  if (!child || child.exitCode !== null || child.killed) return;
-  child.kill('SIGTERM');
+  if (!child) return;
+  killProcessGroup(child, 'SIGTERM');
+
   await new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      if (child.exitCode === null) {
-        child.kill('SIGKILL');
-      }
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
       resolve();
-    }, 4000);
+    };
+    const timer = setTimeout(() => {
+      killProcessGroup(child, 'SIGKILL');
+      finish();
+    }, 2000);
     child.once('exit', () => {
       clearTimeout(timer);
-      resolve();
+      finish();
     });
+    if (child.exitCode !== null) {
+      clearTimeout(timer);
+      finish();
+    }
   });
+
+  child.stdout?.destroy();
+  child.stderr?.destroy();
+  child.unref();
 }
 
 function assertOwaspHeaders(headers, routeLabel) {
@@ -62,19 +90,27 @@ function assertOwaspHeaders(headers, routeLabel) {
 }
 
 async function main() {
-  const server = spawn('npx', ['next', 'start', '-H', '127.0.0.1', '-p', String(PORT)], {
-    env: { ...process.env, NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1' },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  // Spawn Next.js binary directly inside its own process group (no npx wrapper)
+  // so shutdown always reaps the server cleanly without orphaned open pipes.
+  const server = spawn(
+    process.execPath,
+    [NEXT_BIN, 'start', '-H', '127.0.0.1', '-p', String(PORT)],
+    {
+      detached: true,
+      env: { ...process.env, NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }
+  );
 
   let serverLogs = '';
-  server.stdout.on('data', (chunk) => {
+  server.stdout?.on('data', (chunk) => {
     serverLogs += chunk.toString();
   });
-  server.stderr.on('data', (chunk) => {
+  server.stderr?.on('data', (chunk) => {
     serverLogs += chunk.toString();
   });
 
+  let exitCode = 0;
   try {
     await waitForServer(`${BASE_URL}/`, START_TIMEOUT_MS);
 
@@ -175,13 +211,14 @@ async function main() {
 
     console.log(`\nALL ${results.length}/10 HTTP SECURITY ASSERTIONS PASSED`);
   } catch (err) {
+    exitCode = 1;
     console.error('\nHTTP SECURITY VERIFICATION FAILED:\n', err);
     if (serverLogs) {
       console.error('\n--- Server logs ---\n', serverLogs.slice(-2000));
     }
-    process.exitCode = 1;
   } finally {
     await stopServer(server);
+    process.exit(exitCode);
   }
 }
 
