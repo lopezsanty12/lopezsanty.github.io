@@ -1892,21 +1892,6 @@ textarea {
   color: var(--text);
 }
 
-.footer-admin-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.4;
-  transition:
-    opacity 150ms var(--ease),
-    color 150ms var(--ease);
-}
-
-.footer-admin-icon:hover {
-  opacity: 1;
-  color: var(--accent);
-}
-
 @media (max-width: 640px) {
   .footer-inner {
     flex-direction: column;

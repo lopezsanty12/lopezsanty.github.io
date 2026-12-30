@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { LogOut, ShieldCheck } from 'lucide-react';
-import { getBackendClient } from '@/lib/backend-client';
+import { getBackendClient, hasAdminSessionHint, setAdminSessionHint } from '@/lib/backend-client';
 import type { Locale } from '@/lib/types';
 
 interface AdminSessionBarProps {
@@ -16,7 +16,7 @@ export default function AdminSessionBar({ isAmplifyLive, locale }: AdminSessionB
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
-    if (!isAmplifyLive) {
+    if (!isAmplifyLive || !hasAdminSessionHint()) {
       return;
     }
 
@@ -25,8 +25,11 @@ export default function AdminSessionBar({ isAmplifyLive, locale }: AdminSessionB
       try {
         const { data } = await getBackendClient().auth.getSession();
         const email = data.session?.user?.email;
-        if (active && email) {
+        if (!active) return;
+        if (email) {
           setAdminEmail(email);
+        } else {
+          setAdminSessionHint(false);
         }
       } catch {
         // Stay hidden for public visitors or if the backend is paused/unavailable.
@@ -50,6 +53,7 @@ export default function AdminSessionBar({ isAmplifyLive, locale }: AdminSessionB
     } catch {
       // Clear local session indicator even if network sign-out fails.
     } finally {
+      setAdminSessionHint(false);
       setAdminEmail(null);
       setSigningOut(false);
     }

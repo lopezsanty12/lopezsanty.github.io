@@ -18,7 +18,7 @@ import { revalidatePortfolioAction } from '@/app/actions';
 import BrandLogo from '@/components/BrandLogo';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { swapSortOrder } from '@/lib/admin-utils';
-import { getBackendClient } from '@/lib/backend-client';
+import { getBackendClient, setAdminSessionHint } from '@/lib/backend-client';
 import {
   educationToRow,
   experienceToRow,
@@ -226,6 +226,7 @@ export default function AdminConsole({
           console.warn('[admin] Sign out warning:', err);
         }
       }
+      setAdminSessionHint(false);
       setTwoFactorEnabled(false);
       setLockNotice(reason ?? '');
       setSession(null);

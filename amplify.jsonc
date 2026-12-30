@@ -11,15 +11,8 @@
             "minPasswordLength": 12
           },
           "plugins": {
-            "emailOtp": {
-              "enabled": true,
-              "disableSignUp": true
-            },
             "twoFactor": {
-              "enabled": true,
-              "otp": {
-                "enabled": true
-              }
+              "enabled": true
             }
           }
         }
@@ -41,15 +34,8 @@
         "minPasswordLength": 12
       },
       "plugins": {
-        "emailOtp": {
-          "enabled": true,
-          "disableSignUp": true
-        },
         "twoFactor": {
-          "enabled": true,
-          "otp": {
-            "enabled": true
-          }
+          "enabled": true
         }
       }
     }

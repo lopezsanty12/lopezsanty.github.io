@@ -1,7 +1,5 @@
 'use client';
 
-import Link from 'next/link';
-import { Lock } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import { UI_COPY } from '@/lib/i18n';
 import { sanitizeHttpUrl, sanitizeMailtoHref } from '@/lib/security';
@@ -41,9 +39,6 @@ export default function Footer({ locale, profile }: FooterProps) {
               LinkedIn
             </a>
           )}
-          <Link href="/admin" className="footer-admin-icon" aria-label="Admin" title="Admin">
-            <Lock size={14} />
-          </Link>
         </div>
       </div>
     </footer>

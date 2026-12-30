@@ -12,14 +12,14 @@ Sitio web personal y portafolio de servicios de **Santiago Ventura López Ralac*
 - **AWS Amplify Gen 3 (`amplify.jsonc` + `migrations/`):**
   - **Base de datos (PostgreSQL 17 serverless):** 7 tablas creadas e inicializadas mediante [20261225120000_create_portfolio_schema.sql](migrations/20261225120000_create_portfolio_schema.sql): `site_profile`, `service_items`, `project_items`, `experience_items`, `education_items`, `skill_categories` y `contact_messages`.
   - **Seguridad (RLS + Grants):** Row-Level Security habilitado en todas las tablas. El rol `anon` solo lee contenido publicado e inserta (`INSERT`-only) en `contact_messages`; `authenticated` tiene acceso completo para administración.
-  - **Autenticación (Better Auth):** Configurada en `amplify.jsonc` con `disableSignUp: true` (tanto en correo/contraseña como en código OTP por correo), `minPasswordLength: 12`, **TOTP (2FA)** y **Email OTP**.
+  - **Autenticación (Better Auth):** Configurada en `amplify.jsonc` con `disableSignUp: true`, `minPasswordLength: 12` y **TOTP (2FA)** + códigos de respaldo (sin Email OTP).
   - **Data API (PostgREST):** Cliente `@aws-amplifygen3/backend-client-js` para navegador y servidor, con fallback automático a `src/lib/seed-data.ts` si el backend está pausado o sin configurar.
   - **Almacenamiento opcional (Amazon S3 Integrations):** Rutas API en `/api/storage/{url,upload,delete}` que utilizan `BUCKET_NAME` y `BUCKET_REGION` inyectados por Amplify; escritura y eliminación validadas con Bearer JWT / sesión autenticada.
 - **Panel de Administración (`/admin`):**
-  - Acceso discreto desde el ícono de candado en el footer o entrando manualmente a `/admin` (con `noindex`).
-  - Inicio de sesión con contraseña o código OTP por correo + paso completo de **verificación en 2 pasos (TOTP, correo o código de respaldo)**.
+  - Acceso por ruta directa `/admin` (con `noindex`, sin enlace público en el footer).
+  - Inicio de sesión con correo y contraseña + paso completo de **verificación en 2 pasos (app TOTP o código de respaldo)**.
   - Pestañas: **Mensajes**, **Proyectos**, **Servicios**, **Trayectoria** y **Perfil & CV** (incluye **configuración 2FA con QR local**, códigos de respaldo y **cambio de contraseña** con cierre de otras sesiones).
-  - En el sitio público (`/`), si el administrador tiene sesión activa, aparece una **barra discreta flotante** (escritorio y móvil) para volver a `/admin` o cerrar sesión directamente; para visitantes públicos no se muestra nada.
+  - En el sitio público (`/`), la **barra discreta flotante** de sesión admin solo consulta la sesión cuando existe un indicador local de sesión activa en el navegador (evitando llamadas a Auth para visitantes públicos).
 
 ## Estructura Principal
 
@@ -68,7 +68,7 @@ Levanta PostgreSQL 17, la Data API y Better Auth localmente, aplicando `migratio
 
 1. Conecta el repositorio `lopezsanty12/lopezsanty.github.io` en **AWS Amplify Console** (rama `redesign/amplify-nextjs` para producción actual).
 2. Amplify aplica `amplify.jsonc`: ejecuta `npm install`, `npx @aws-amplifygen3/adapter-nextjs build` (salida `.amplify`) y aplica las migraciones SQL de `migrations/`.
-3. Crea tu usuario administrador en **Authentication** con `slopez@lopezsanty.com` (el registro público está deshabilitado).
+3. Crea tu usuario administrador en **Authentication** usando un **correo privado dedicado** (distinto al correo público de contacto del sitio; el registro público está deshabilitado).
 4. Entra a `/admin → Perfil & CV` para rotar tu contraseña y activar **2FA (TOTP)** escaneando el código QR local.
 5. _(Opcional)_ Conecta un bucket en **Integrations → Amazon S3** para habilitar la carga de portadas y CV en PDF desde `/admin`.
 6. En **Domains**, conecta `lopezsanty.com` y `www.lopezsanty.com` **sin** comodín `*.lopezsanty.com`, dejando libre `blog.lopezsanty.com` para un blog futuro.

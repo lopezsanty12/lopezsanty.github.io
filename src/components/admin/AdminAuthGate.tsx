@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck, Terminal } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Lock, ShieldCheck, Terminal } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
-import { getBackendClient } from '@/lib/backend-client';
+import { getBackendClient, setAdminSessionHint } from '@/lib/backend-client';
 
 interface AdminSessionInfo {
   email: string;
@@ -17,8 +17,11 @@ interface AdminAuthGateProps {
   onAuthenticated: (session: AdminSessionInfo) => void;
 }
 
-type PrimaryLoginMode = 'password' | 'emailOtp';
-type TwoFactorMethod = 'totp' | 'otp' | 'backup';
+type TwoFactorMethod = 'totp' | 'backup';
+
+const GENERIC_LOGIN_ERROR = 'Credenciales inválidas. Verifica tus datos e intenta de nuevo.';
+const GENERIC_2FA_ERROR = 'Código de verificación inválido o vencido.';
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 export default function AdminAuthGate({
   isAmplifyLive,
@@ -26,19 +29,15 @@ export default function AdminAuthGate({
   onAuthenticated,
 }: AdminAuthGateProps) {
   const [checking, setChecking] = useState(isAmplifyLive);
-  const [loginMode, setLoginMode] = useState<PrimaryLoginMode>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [emailOtpSent, setEmailOtpSent] = useState(false);
-  const [emailOtpCode, setEmailOtpCode] = useState('');
 
   // Two-factor verification step state
   const [twoFactorRequired, setTwoFactorRequired] = useState(false);
   const [availableMethods, setAvailableMethods] = useState<string[]>(['totp', 'backup']);
   const [twoFactorMethod, setTwoFactorMethod] = useState<TwoFactorMethod>('totp');
   const [twoFactorCode, setTwoFactorCode] = useState('');
-  const [twoFactorOtpSent, setTwoFactorOtpSent] = useState(false);
   const [trustDevice, setTrustDevice] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -49,14 +48,17 @@ export default function AdminAuthGate({
     const client = getBackendClient();
     const { data, error: sessionError } = await client.auth.getSession();
     if (sessionError) {
-      throw new Error(sessionError.message || 'No se pudo verificar la sesión.');
+      setAdminSessionHint(false);
+      throw new Error('No se pudo verificar la sesión.');
     }
 
     const userEmail = data.session?.user?.email;
     if (!userEmail) {
+      setAdminSessionHint(false);
       return false;
     }
 
+    setAdminSessionHint(true);
     onAuthenticated({ email: userEmail, isPreview: false });
     return true;
   };
@@ -83,17 +85,11 @@ export default function AdminAuthGate({
   }, [isAmplifyLive]);
 
   const enterTwoFactorStep = (methods?: string[]) => {
-    const list = methods && methods.length > 0 ? methods : ['totp'];
-    setAvailableMethods(list);
-    if (list.includes('totp')) {
-      setTwoFactorMethod('totp');
-    } else if (list.includes('otp')) {
-      setTwoFactorMethod('otp');
-    } else {
-      setTwoFactorMethod('backup');
-    }
+    const hasTotp = !methods || methods.length === 0 || methods.includes('totp');
+    const filtered = hasTotp ? ['totp', 'backup'] : ['backup'];
+    setAvailableMethods(filtered);
+    setTwoFactorMethod(hasTotp ? 'totp' : 'backup');
     setTwoFactorCode('');
-    setTwoFactorOtpSent(false);
     setTwoFactorRequired(true);
     setInfoMsg(
       'Tu cuenta tiene verificación en 2 pasos activa. Confirma tu identidad para continuar.'
@@ -103,9 +99,6 @@ export default function AdminAuthGate({
   const resetToPrimaryLogin = () => {
     setTwoFactorRequired(false);
     setTwoFactorCode('');
-    setTwoFactorOtpSent(false);
-    setEmailOtpSent(false);
-    setEmailOtpCode('');
     setInfoMsg('');
     setError('');
   };
@@ -124,7 +117,7 @@ export default function AdminAuthGate({
       });
 
       if (signInError) {
-        setError(signInError.message || 'Credenciales inválidas o error al iniciar sesión.');
+        setError(GENERIC_LOGIN_ERROR);
         return;
       }
 
@@ -139,93 +132,10 @@ export default function AdminAuthGate({
       setShowPassword(false);
       const ok = await verifyAdminSession();
       if (!ok) {
-        setError('La sesión se creó, pero no se encontró un usuario activo.');
+        setError('No se pudo iniciar la sesión. Intenta nuevamente.');
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al iniciar sesión con Amplify Auth.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleSendLoginOtp = async () => {
-    if (!email.trim()) {
-      setError('Ingresa tu correo electrónico primero.');
-      return;
-    }
-    setError('');
-    setInfoMsg('');
-    setSubmitting(true);
-
-    try {
-      const { error: sendError } = await getBackendClient().auth.emailOtp.sendVerificationOtp({
-        email: email.trim(),
-      });
-      if (sendError) {
-        setError(sendError.message || 'No se pudo enviar el código de acceso.');
-        return;
-      }
-      setEmailOtpSent(true);
-      setInfoMsg('Si la cuenta existe, enviamos un código de 6 dígitos a tu correo.');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al solicitar el código.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleEmailOtpSignIn = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!emailOtpSent) {
-      await handleSendLoginOtp();
-      return;
-    }
-    setError('');
-    setInfoMsg('');
-    setSubmitting(true);
-
-    try {
-      const { data, error: verifyError } = await getBackendClient().auth.signIn.emailOtp({
-        email: email.trim(),
-        otp: emailOtpCode.trim(),
-      });
-
-      if (verifyError) {
-        setError(verifyError.message || 'Código inválido o vencido.');
-        return;
-      }
-
-      if (data?.twoFactorRedirect) {
-        enterTwoFactorStep(data.twoFactorMethods);
-        return;
-      }
-
-      const ok = await verifyAdminSession();
-      if (!ok) {
-        setError('La sesión se creó, pero no se encontró un usuario activo.');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al verificar el código.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleSendTwoFactorEmailOtp = async () => {
-    setError('');
-    setInfoMsg('');
-    setSubmitting(true);
-
-    try {
-      const { error: sendError } = await getBackendClient().auth.twoFactor.sendOtp({ trustDevice });
-      if (sendError) {
-        setError(sendError.message || 'No se pudo enviar el código 2FA por correo.');
-        return;
-      }
-      setTwoFactorOtpSent(true);
-      setInfoMsg('Código de verificación enviado a tu correo (expira en 3 minutos).');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al enviar el código 2FA.');
+    } catch {
+      setError(GENERIC_LOGIN_ERROR);
     } finally {
       setSubmitting(false);
     }
@@ -240,30 +150,22 @@ export default function AdminAuthGate({
     try {
       const client = getBackendClient();
       const code = twoFactorCode.trim();
-      let verifyError: { message?: string } | null = null;
+      const res =
+        twoFactorMethod === 'totp'
+          ? await client.auth.twoFactor.verifyTotp({ code, trustDevice })
+          : await client.auth.twoFactor.verifyBackupCode({ code, trustDevice });
 
-      if (twoFactorMethod === 'totp') {
-        const res = await client.auth.twoFactor.verifyTotp({ code, trustDevice });
-        verifyError = res.error;
-      } else if (twoFactorMethod === 'otp') {
-        const res = await client.auth.twoFactor.verifyOtp({ code, trustDevice });
-        verifyError = res.error;
-      } else {
-        const res = await client.auth.twoFactor.verifyBackupCode({ code, trustDevice });
-        verifyError = res.error;
-      }
-
-      if (verifyError) {
-        setError(verifyError.message || 'Código de verificación inválido.');
+      if (res.error) {
+        setError(GENERIC_2FA_ERROR);
         return;
       }
 
       const ok = await verifyAdminSession();
       if (!ok) {
-        setError('Verificación aceptada, pero no se encontró una sesión activa.');
+        setError('No se pudo iniciar la sesión. Intenta nuevamente.');
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error durante la verificación en 2 pasos.');
+    } catch {
+      setError(GENERIC_2FA_ERROR);
     } finally {
       setSubmitting(false);
     }
@@ -274,8 +176,41 @@ export default function AdminAuthGate({
       <div className="admin-auth-wrap">
         <div className="admin-auth-card" style={{ textAlign: 'center' }}>
           <p className="mono" style={{ color: 'var(--text-secondary)', margin: 0 }}>
-            Verificando sesión Amplify Auth...
+            Verificando sesión...
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAmplifyLive && IS_PRODUCTION) {
+    return (
+      <div className="admin-auth-wrap">
+        <div className="admin-auth-card">
+          <div className="admin-brand-row">
+            <BrandLogo height={24} className="brand-logo-svg" />
+            <span>Santiago López · Admin</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="status-badge live">
+              <Lock size={12} />
+              ACCESO RESTRINGIDO
+            </span>
+            <Link href="/" className="text-link-btn" style={{ fontSize: '0.82rem' }}>
+              <ArrowLeft size={14} />
+              Sitio
+            </Link>
+          </div>
+
+          <div>
+            <h1 style={{ margin: 0, fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
+              Servicio temporalmente no disponible
+            </h1>
+            <p style={{ margin: '10px 0 0', color: 'var(--text-secondary)', fontSize: '0.93rem' }}>
+              El panel de administración no está disponible en este momento. Intenta nuevamente más
+              tarde.
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -336,7 +271,7 @@ export default function AdminAuthGate({
             type="button"
             id="enter-admin-preview-btn"
             className="btn btn-primary"
-            onClick={() => onAuthenticated({ email: 'preview@lopezsanty.com', isPreview: true })}
+            onClick={() => onAuthenticated({ email: 'preview@ejemplo.com', isPreview: true })}
           >
             Explorar consola en modo vista previa local
           </button>
@@ -355,7 +290,7 @@ export default function AdminAuthGate({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span className="status-badge live">
             {twoFactorRequired ? <ShieldCheck size={12} /> : <Lock size={12} />}
-            {twoFactorRequired ? 'VERIFICACIÓN 2FA' : 'AMPLIFY AUTH'}
+            {twoFactorRequired ? 'VERIFICACIÓN 2FA' : 'ACCESO RESTRINGIDO'}
           </span>
           <Link href="/" className="text-link-btn" style={{ fontSize: '0.82rem' }}>
             <ArrowLeft size={14} />
@@ -370,7 +305,7 @@ export default function AdminAuthGate({
           <p style={{ margin: '8px 0 0', color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
             {twoFactorRequired
               ? 'Elige cómo confirmar tu segundo factor de seguridad.'
-              : 'Inicia sesión con tu cuenta autorizada. El registro público está deshabilitado.'}
+              : 'Inicia sesión con tus credenciales de administrador.'}
           </p>
         </div>
 
@@ -396,21 +331,6 @@ export default function AdminAuthGate({
                   App (TOTP)
                 </button>
               )}
-              {availableMethods.includes('otp') && (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={twoFactorMethod === 'otp'}
-                  className={`auth-mode-tab ${twoFactorMethod === 'otp' ? 'active' : ''}`}
-                  onClick={() => {
-                    setTwoFactorMethod('otp');
-                    setTwoFactorCode('');
-                    setError('');
-                  }}
-                >
-                  Correo
-                </button>
-              )}
               <button
                 type="button"
                 role="tab"
@@ -427,25 +347,11 @@ export default function AdminAuthGate({
             </div>
 
             <form onSubmit={handleVerifyTwoFactor} className="form-grid">
-              {twoFactorMethod === 'otp' && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={handleSendTwoFactorEmailOtp}
-                  disabled={submitting}
-                >
-                  <Mail size={14} />
-                  {twoFactorOtpSent ? 'Reenviar código al correo' : 'Enviar código al correo'}
-                </button>
-              )}
-
               <div className="field">
                 <label htmlFor="admin-2fa-code">
                   {twoFactorMethod === 'totp'
                     ? 'Código de 6 dígitos de tu app autenticadora'
-                    : twoFactorMethod === 'otp'
-                      ? 'Código enviado a tu correo'
-                      : 'Código de respaldo (un solo uso)'}
+                    : 'Código de respaldo (un solo uso)'}
                 </label>
                 <input
                   id="admin-2fa-code"
@@ -495,135 +401,47 @@ export default function AdminAuthGate({
             </form>
           </div>
         ) : (
-          <div style={{ display: 'grid', gap: 14 }}>
-            <div className="auth-mode-tabs" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={loginMode === 'password'}
-                className={`auth-mode-tab ${loginMode === 'password' ? 'active' : ''}`}
-                onClick={() => {
-                  setLoginMode('password');
-                  setError('');
-                  setInfoMsg('');
-                }}
-              >
-                <Lock size={13} />
-                Contraseña
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={loginMode === 'emailOtp'}
-                className={`auth-mode-tab ${loginMode === 'emailOtp' ? 'active' : ''}`}
-                onClick={() => {
-                  setLoginMode('emailOtp');
-                  setError('');
-                  setInfoMsg('');
-                }}
-              >
-                <Mail size={13} />
-                Código por correo
-              </button>
+          <form onSubmit={handlePasswordSignIn} className="form-grid">
+            <div className="field">
+              <label htmlFor="admin-email">Correo electrónico</label>
+              <input
+                id="admin-email"
+                type="email"
+                className="input"
+                required
+                autoComplete="username"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="correo@ejemplo.com"
+              />
             </div>
-
-            {loginMode === 'password' ? (
-              <form onSubmit={handlePasswordSignIn} className="form-grid">
-                <div className="field">
-                  <label htmlFor="admin-email">Correo electrónico</label>
-                  <input
-                    id="admin-email"
-                    type="email"
-                    className="input"
-                    required
-                    autoComplete="username"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="slopez@lopezsanty.com"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="admin-password">Contraseña</label>
-                  <div className="input-password-wrap">
-                    <input
-                      id="admin-password"
-                      type={showPassword ? 'text' : 'password'}
-                      className="input"
-                      required
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="input-eye-btn"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    >
-                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                    </button>
-                  </div>
-                </div>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  <Lock size={15} />
-                  {submitting ? 'Verificando...' : 'Iniciar sesión'}
+            <div className="field">
+              <label htmlFor="admin-password">Contraseña</label>
+              <div className="input-password-wrap">
+                <input
+                  id="admin-password"
+                  type={showPassword ? 'text' : 'password'}
+                  className="input"
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="input-eye-btn"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
-              </form>
-            ) : (
-              <form onSubmit={handleEmailOtpSignIn} className="form-grid">
-                <div className="field">
-                  <label htmlFor="admin-otp-email">Correo electrónico</label>
-                  <input
-                    id="admin-otp-email"
-                    type="email"
-                    className="input"
-                    required
-                    autoComplete="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="slopez@lopezsanty.com"
-                  />
-                </div>
-
-                {emailOtpSent && (
-                  <div className="field">
-                    <label htmlFor="admin-email-otp-code">Código de 6 dígitos</label>
-                    <input
-                      id="admin-email-otp-code"
-                      type="text"
-                      className="input mono"
-                      required
-                      autoComplete="one-time-code"
-                      inputMode="numeric"
-                      value={emailOtpCode}
-                      onChange={(event) => setEmailOtpCode(event.target.value)}
-                      placeholder="123456"
-                    />
-                  </div>
-                )}
-
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  <KeyRound size={15} />
-                  {submitting
-                    ? 'Procesando...'
-                    : emailOtpSent
-                      ? 'Verificar código y entrar'
-                      : 'Enviar código de acceso'}
-                </button>
-
-                {emailOtpSent && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={handleSendLoginOtp}
-                    disabled={submitting}
-                  >
-                    Reenviar código
-                  </button>
-                )}
-              </form>
-            )}
-          </div>
+              </div>
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={submitting}>
+              <Lock size={15} />
+              {submitting ? 'Verificando...' : 'Iniciar sesión'}
+            </button>
+          </form>
         )}
       </div>
     </div>

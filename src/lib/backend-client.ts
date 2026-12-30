@@ -3,7 +3,31 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import { BACKEND_PUBLISHABLE_KEY, BACKEND_URL } from './backend-config';
 
+const ADMIN_SESSION_HINT_KEY = 'portfolio-admin-session-hint';
+
 let browserClient: ReturnType<typeof createClient> | null = null;
+
+export function hasAdminSessionHint(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(ADMIN_SESSION_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setAdminSessionHint(active: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (active) {
+      window.localStorage.setItem(ADMIN_SESSION_HINT_KEY, '1');
+    } else {
+      window.localStorage.removeItem(ADMIN_SESSION_HINT_KEY);
+    }
+  } catch {
+    // Ignore storage quota or privacy mode errors.
+  }
+}
 
 export function getBackendClient() {
   if (!BACKEND_URL || !BACKEND_PUBLISHABLE_KEY) {

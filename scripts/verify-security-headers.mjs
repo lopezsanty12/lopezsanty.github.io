@@ -122,16 +122,18 @@ async function main() {
     }
 
     await runCheck(
-      '1. GET / returns 200 with all 7 OWASP headers and no X-Powered-By',
+      '1. GET / returns 200 with all 7 OWASP headers, no X-Powered-By, and no /admin link',
       async () => {
         const res = await fetch(`${BASE_URL}/`);
         assert.equal(res.status, 200);
         assertOwaspHeaders(res.headers, 'GET /');
+        const html = await res.text();
+        assert.ok(!html.includes('href="/admin"'), 'Public home HTML must not link to /admin');
       }
     );
 
     await runCheck(
-      '2. GET /admin returns 200 with OWASP headers, no-store, and noindex',
+      '2. GET /admin returns 200 with OWASP headers, no-store, noindex, and no internal leakage',
       async () => {
         const res = await fetch(`${BASE_URL}/admin`);
         assert.equal(res.status, 200);
@@ -140,6 +142,22 @@ async function main() {
         assert.ok(cc.includes('no-store'), `Expected no-store Cache-Control, got: ${cc}`);
         const robots = res.headers.get('x-robots-tag') ?? '';
         assert.ok(robots.includes('noindex'), `Expected noindex X-Robots-Tag, got: ${robots}`);
+        const html = await res.text();
+        assert.ok(
+          html.includes('Servicio temporalmente no disponible'),
+          'Expected neutral production fallback on /admin'
+        );
+        const forbidden = [
+          'AMPLIFY AUTH',
+          'AMPLIFY_BACKEND_URL',
+          'aws amplifygen3',
+          'redesign/amplify-nextjs',
+          'enter-admin-preview-btn',
+          'placeholder="slopez@lopezsanty.com"',
+        ];
+        for (const token of forbidden) {
+          assert.ok(!html.includes(token), `Production /admin leaked forbidden text: ${token}`);
+        }
       }
     );
 
