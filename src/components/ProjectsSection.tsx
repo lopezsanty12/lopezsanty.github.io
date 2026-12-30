@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { ArrowRight, Github } from 'lucide-react';
+import { isS3StoragePath } from '@/lib/backend-client';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
 import { sanitizeAssetUrl, sanitizeHttpUrl } from '@/lib/security';
 import type { Locale, ProjectCategory, ProjectData } from '@/lib/types';
@@ -32,16 +33,18 @@ export default function ProjectsSection({
     const title = pickLocale(locale, project.titleEs, project.titleEn);
     const summary = pickLocale(locale, project.summaryEs, project.summaryEn);
     const coverKey = project.id ?? project.slug;
+    const isS3Cover = isS3StoragePath(project.coverImagePath);
     const coverUrl =
       sanitizeAssetUrl(resolvedCoverUrls[coverKey]) ||
-      sanitizeAssetUrl(project.coverImagePath) ||
-      '/assets/project-web-infra.jpg';
+      (!isS3Cover
+        ? sanitizeAssetUrl(project.coverImagePath) || '/assets/project-web-infra.jpg'
+        : '');
     const safeRepoUrl = sanitizeHttpUrl(project.repoUrl);
 
     return (
       <article key={coverKey} className={`project-card ${flagship ? 'project-card-flagship' : ''}`}>
         <div className="project-media">
-          <Image src={coverUrl} alt={title} width={800} height={450} loading="lazy" />
+          {coverUrl && <Image src={coverUrl} alt={title} width={800} height={450} loading="lazy" />}
         </div>
         <div className="project-body">
           <div className="project-meta">

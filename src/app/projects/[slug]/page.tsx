@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import ProjectCaseView from '@/components/ProjectCaseView';
 import { isBackendConfigured } from '@/lib/backend-config';
-import { getPortfolioData } from '@/lib/backend-server';
+import { getPortfolioData, resolveServerAssetUrl } from '@/lib/backend-server';
 import { escapeJsonLd, sanitizeAssetUrl } from '@/lib/security';
 
 export const revalidate = 300;
@@ -25,7 +25,8 @@ export async function generateMetadata({ params }: ProjectPageProps): Promise<Me
 
   const baseUrl = `https://${data.profile.domain || 'lopezsanty.com'}`;
   const canonicalUrl = `${baseUrl}/projects/${encodeURIComponent(project.slug)}`;
-  const ogImage = sanitizeAssetUrl(project.coverImagePath) || '/assets/og-brand-card.png';
+  const resolvedCover = await resolveServerAssetUrl(project.coverImagePath);
+  const ogImage = sanitizeAssetUrl(resolvedCover) || '/assets/og-brand-card.png';
 
   return {
     title: project.titleEs,
@@ -67,6 +68,21 @@ export default async function ProjectCasePage({ params }: ProjectPageProps) {
   }
 
   const otherProjects = data.projects.filter((item) => item.slug !== project.slug).slice(0, 3);
+  const [initialCoverUrl, otherCoverEntries] = await Promise.all([
+    resolveServerAssetUrl(project.coverImagePath),
+    Promise.all(
+      otherProjects.map(async (item) => {
+        const url = await resolveServerAssetUrl(item.coverImagePath);
+        return [item.slug, url] as const;
+      })
+    ),
+  ]);
+  const initialOtherCovers: Record<string, string> = {};
+  for (const [key, url] of otherCoverEntries) {
+    if (url) {
+      initialOtherCovers[key] = url;
+    }
+  }
   const baseUrl = `https://${data.profile.domain || 'lopezsanty.com'}`;
 
   const jsonLd = {
@@ -95,6 +111,8 @@ export default async function ProjectCasePage({ params }: ProjectPageProps) {
         project={project}
         otherProjects={otherProjects}
         profile={data.profile}
+        initialCoverUrl={initialCoverUrl}
+        initialOtherCovers={initialOtherCovers}
         isAmplifyLive={isBackendConfigured}
       />
     </>

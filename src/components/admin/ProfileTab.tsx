@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   getBackendClient,
+  isS3StoragePath,
   removePortfolioAsset,
   resolveAssetUrl,
   uploadPortfolioAsset,
@@ -67,7 +68,9 @@ export default function ProfileTab({
   const [avatarPct, setAvatarPct] = useState(0);
   const [avatarFeedback, setAvatarFeedback] = useState('');
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState(
-    sanitizeAssetUrl(profile.avatarStoragePath) || '/assets/profile.png'
+    isS3StoragePath(profile.avatarStoragePath)
+      ? ''
+      : sanitizeAssetUrl(profile.avatarStoragePath) || '/assets/profile.png'
   );
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -104,6 +107,25 @@ export default function ProfileTab({
   }, [profile]);
 
   useEffect(() => {
+    if (!isS3StoragePath(profile.avatarStoragePath)) {
+      setAvatarPreviewUrl(sanitizeAssetUrl(profile.avatarStoragePath) || '/assets/profile.png');
+      return;
+    }
+
+    let active = true;
+    void resolveAssetUrl(profile.avatarStoragePath).then((url) => {
+      if (active && url) {
+        const safe = sanitizeAssetUrl(url);
+        if (safe) setAvatarPreviewUrl(safe);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [profile.avatarStoragePath]);
+
+  useEffect(() => {
     if (isPreview || !isAmplifyLive) {
       return;
     }
@@ -129,16 +151,19 @@ export default function ProfileTab({
   }, [isAmplifyLive, isPreview, onTwoFactorChange]);
 
   const handleCvUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const input = event.target;
+    const file = input.files?.[0];
     if (!file) return;
 
     if (file.type !== 'application/pdf') {
       setCvFeedback('Selecciona un archivo PDF válido.');
+      input.value = '';
       return;
     }
 
     if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
       setCvFeedback('El archivo PDF debe ser mayor a 0 bytes y menor a 6 MB.');
+      input.value = '';
       return;
     }
 
@@ -146,6 +171,7 @@ export default function ProfileTab({
       setCvFeedback(
         'S3 se activa al conectar un bucket en Amplify Console → Integrations → Amazon S3 (BUCKET_NAME).'
       );
+      input.value = '';
       return;
     }
 
@@ -169,23 +195,27 @@ export default function ProfileTab({
     } catch (error) {
       setCvFeedback(error instanceof Error ? error.message : 'Error al subir CV a S3.');
     } finally {
+      input.value = '';
       setBusy(false);
     }
   };
 
   const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const input = event.target;
+    const file = input.files?.[0];
     if (!file) return;
 
     if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
       setAvatarFeedback(
         'Formato inválido. Usa únicamente JPG, PNG o WebP (SVG bloqueado por seguridad).'
       );
+      input.value = '';
       return;
     }
 
     if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
       setAvatarFeedback('La imagen debe ser mayor a 0 bytes y menor a 6 MB.');
+      input.value = '';
       return;
     }
 
@@ -193,6 +223,7 @@ export default function ProfileTab({
       setAvatarFeedback(
         'S3 se activa al conectar un bucket en Amplify Console → Integrations → Amazon S3 (BUCKET_NAME).'
       );
+      input.value = '';
       return;
     }
 
@@ -219,6 +250,7 @@ export default function ProfileTab({
     } catch (error) {
       setAvatarFeedback(error instanceof Error ? error.message : 'Error al subir foto a S3.');
     } finally {
+      input.value = '';
       setBusy(false);
     }
   };
@@ -514,13 +546,17 @@ export default function ProfileTab({
 
             <div className="upload-box">
               <div className="avatar-upload-row">
-                <img
-                  src={avatarPreviewUrl}
-                  alt={draft.fullName}
-                  className="avatar-upload-thumb"
-                  width={72}
-                  height={72}
-                />
+                {avatarPreviewUrl ? (
+                  <img
+                    src={avatarPreviewUrl}
+                    alt={draft.fullName}
+                    className="avatar-upload-thumb"
+                    width={72}
+                    height={72}
+                  />
+                ) : (
+                  <div className="avatar-upload-thumb" aria-hidden="true" />
+                )}
                 <div style={{ display: 'grid', gap: 6, flex: 1, minWidth: 200 }}>
                   <strong
                     style={{

@@ -1,3 +1,5 @@
+import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createClient, createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
 import { BACKEND_PUBLISHABLE_KEY, BACKEND_URL, isBackendConfigured } from './backend-config';
 import {
@@ -8,13 +10,87 @@ import {
   mapServiceRow,
   mapSkillCategoryRow,
 } from './backend-mappers';
+import { isSafeStoragePath } from './security';
 import { SEED_PORTFOLIO_DATA } from './seed-data';
-import type { PortfolioData } from './types';
+import type { PortfolioData, ResolvedPortfolioAssets } from './types';
 
 type DbRow = Record<string, unknown>;
 
+const DEFAULT_SSR_PRESIGN_SECONDS = 1800;
+
+let cachedS3Client: S3Client | null = null;
+let cachedS3Region = '';
+
+function getServerS3Client(): S3Client {
+  const region = process.env.BUCKET_REGION || process.env.AWS_REGION || 'us-east-1';
+  if (!cachedS3Client || cachedS3Region !== region) {
+    cachedS3Client = new S3Client({ region });
+    cachedS3Region = region;
+  }
+  return cachedS3Client;
+}
+
 export function isS3IntegrationConfigured(): boolean {
   return Boolean(process.env.BUCKET_NAME);
+}
+
+/**
+ * Resolves an S3 object key to a short-lived presigned URL on the server (SSR/ISR).
+ * Passes through local paths and absolute HTTP(S) URLs unchanged.
+ */
+export async function resolveServerAssetUrl(
+  path: string | null | undefined,
+  expiresIn = DEFAULT_SSR_PRESIGN_SECONDS
+): Promise<string> {
+  if (!path) return '';
+  const key = path.trim();
+  if (!key) return '';
+  if (key.startsWith('/') || key.startsWith('http://') || key.startsWith('https://')) {
+    return key;
+  }
+  if (!isSafeStoragePath(key)) {
+    return '';
+  }
+  const bucket = process.env.BUCKET_NAME;
+  if (!bucket) {
+    return '';
+  }
+  try {
+    const command = new GetObjectCommand({ Bucket: bucket, Key: key });
+    return await getSignedUrl(getServerS3Client(), command, { expiresIn });
+  } catch (error) {
+    console.warn('[backend-server] Failed to sign S3 asset URL:', key, error);
+    return '';
+  }
+}
+
+/**
+ * Presigns avatar, optional CV, and project cover URLs in parallel during SSR/ISR
+ * so the initial HTML renders final media immediately without client fallback flashes.
+ */
+export async function resolvePortfolioAssets(
+  data: PortfolioData
+): Promise<ResolvedPortfolioAssets> {
+  const [avatarUrl, cvUrl, projectEntries] = await Promise.all([
+    resolveServerAssetUrl(data.profile.avatarStoragePath),
+    resolveServerAssetUrl(data.profile.cvStoragePath),
+    Promise.all(
+      data.projects.map(async (project) => {
+        const key = project.id ?? project.slug;
+        const url = await resolveServerAssetUrl(project.coverImagePath);
+        return [key, url] as const;
+      })
+    ),
+  ]);
+
+  const projectCoverUrls: Record<string, string> = {};
+  for (const [key, url] of projectEntries) {
+    if (url) {
+      projectCoverUrls[key] = url;
+    }
+  }
+
+  return { avatarUrl, cvUrl, projectCoverUrls };
 }
 
 export function getServerBackendClient() {

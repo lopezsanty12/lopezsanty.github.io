@@ -1,10 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isS3StoragePath, resolveAssetUrl } from '@/lib/backend-client';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
-import type { Locale, PortfolioData, ProjectData, Theme } from '@/lib/types';
+import type {
+  Locale,
+  PortfolioData,
+  ProjectData,
+  ResolvedPortfolioAssets,
+  Theme,
+} from '@/lib/types';
 import ContactSection from './ContactSection';
 import ExperienceSection from './ExperienceSection';
 import Footer from './Footer';
@@ -20,10 +26,15 @@ const THEMES = ['dark', 'light'] as const;
 
 interface PortfolioShellProps {
   initialData: PortfolioData;
+  initialAssets?: ResolvedPortfolioAssets;
   isAmplifyLive: boolean;
 }
 
-export default function PortfolioShell({ initialData, isAmplifyLive }: PortfolioShellProps) {
+export default function PortfolioShell({
+  initialData,
+  initialAssets,
+  isAmplifyLive,
+}: PortfolioShellProps) {
   const [locale, setLocaleState, localeHydrated] = useLocalStorage<Locale>(
     'portfolio-locale',
     'es',
@@ -35,15 +46,17 @@ export default function PortfolioShell({ initialData, isAmplifyLive }: Portfolio
     THEMES
   );
 
+  const avatarIsS3 = isS3StoragePath(initialData.profile.avatarStoragePath);
   const [selectedProject, setSelectedProject] = useState<ProjectData | null>(null);
-  const [resolvedCoverUrls, setResolvedCoverUrls] = useState<Record<string, string>>({});
-  const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string>(
-    initialData.profile.avatarStoragePath.startsWith('/') ||
-      initialData.profile.avatarStoragePath.startsWith('http')
-      ? initialData.profile.avatarStoragePath
-      : '/assets/profile.png'
+  const [resolvedCoverUrls, setResolvedCoverUrls] = useState<Record<string, string>>(
+    initialAssets?.projectCoverUrls ?? {}
   );
-  const [resolvedCvUrl, setResolvedCvUrl] = useState<string>('');
+  const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string>(
+    initialAssets?.avatarUrl ||
+      (!avatarIsS3 ? initialData.profile.avatarStoragePath || '/assets/profile.png' : '')
+  );
+  const [resolvedCvUrl, setResolvedCvUrl] = useState<string>(initialAssets?.cvUrl || '');
+  const avatarRetriedRef = useRef(false);
 
   // Sync locale and theme to <html> attributes only after reading localStorage,
   // preserving the anti-FOUC inline script value during initial mount.
@@ -57,50 +70,72 @@ export default function PortfolioShell({ initialData, isAmplifyLive }: Portfolio
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme, themeHydrated]);
 
-  // Resolve S3 presigned URLs for avatar, CV and project covers.
+  // Fallback client resolution only for S3 assets that were not already signed during SSR.
   useEffect(() => {
     let active = true;
 
-    async function resolveStorageAssets() {
-      if (isS3StoragePath(initialData.profile.avatarStoragePath)) {
+    async function resolveMissingStorageAssets() {
+      const needsAvatar = avatarIsS3 && !initialAssets?.avatarUrl;
+      const needsCv = isS3StoragePath(initialData.profile.cvStoragePath) && !initialAssets?.cvUrl;
+      const projectsNeedingCover = initialData.projects.filter((project) => {
+        const key = project.id ?? project.slug;
+        return isS3StoragePath(project.coverImagePath) && !initialAssets?.projectCoverUrls?.[key];
+      });
+
+      if (!needsAvatar && !needsCv && projectsNeedingCover.length === 0) {
+        return;
+      }
+
+      if (needsAvatar) {
         const url = await resolveAssetUrl(initialData.profile.avatarStoragePath);
         if (active && url) setResolvedAvatarUrl(url);
       }
 
-      if (initialData.profile.cvStoragePath) {
+      if (needsCv) {
         const url = await resolveAssetUrl(initialData.profile.cvStoragePath);
         if (active && url) setResolvedCvUrl(url);
       }
 
-      const entries = await Promise.all(
-        initialData.projects.map(async (project) => {
-          const key = project.id ?? project.slug;
-          if (!isS3StoragePath(project.coverImagePath)) {
-            return [key, project.coverImagePath] as const;
-          }
-          const url = await resolveAssetUrl(project.coverImagePath);
-          return [key, url || '/assets/project-web-infra.jpg'] as const;
-        })
-      );
+      if (projectsNeedingCover.length > 0) {
+        const entries = await Promise.all(
+          projectsNeedingCover.map(async (project) => {
+            const key = project.id ?? project.slug;
+            const url = await resolveAssetUrl(project.coverImagePath);
+            return [key, url] as const;
+          })
+        );
 
-      if (active) {
-        const map: Record<string, string> = {};
-        for (const [k, v] of entries) {
-          if (v) map[k] = v;
+        if (active) {
+          const updates: Record<string, string> = {};
+          for (const [k, v] of entries) {
+            if (v) updates[k] = v;
+          }
+          if (Object.keys(updates).length > 0) {
+            setResolvedCoverUrls((prev) => ({ ...prev, ...updates }));
+          }
         }
-        setResolvedCoverUrls(map);
       }
     }
 
-    resolveStorageAssets();
+    void resolveMissingStorageAssets();
     return () => {
       active = false;
     };
   }, [
+    avatarIsS3,
+    initialAssets,
     initialData.profile.avatarStoragePath,
     initialData.profile.cvStoragePath,
     initialData.projects,
   ]);
+
+  const handleAvatarError = () => {
+    if (!avatarIsS3 || avatarRetriedRef.current) return;
+    avatarRetriedRef.current = true;
+    void resolveAssetUrl(initialData.profile.avatarStoragePath).then((url) => {
+      if (url) setResolvedAvatarUrl(url);
+    });
+  };
 
   const handleLocaleChange = (next: Locale) => {
     setLocaleState(next);
@@ -115,10 +150,11 @@ export default function PortfolioShell({ initialData, isAmplifyLive }: Portfolio
 
   const selectedCoverUrl = selectedProject
     ? resolvedCoverUrls[selectedProject.id ?? selectedProject.slug] ||
+      (!isS3StoragePath(selectedProject.coverImagePath) &&
       (selectedProject.coverImagePath.startsWith('/') ||
-      selectedProject.coverImagePath.startsWith('http')
+        selectedProject.coverImagePath.startsWith('http'))
         ? selectedProject.coverImagePath
-        : '/assets/project-web-infra.jpg')
+        : '')
     : '';
 
   return (
@@ -141,6 +177,7 @@ export default function PortfolioShell({ initialData, isAmplifyLive }: Portfolio
           profile={initialData.profile}
           resolvedAvatarUrl={resolvedAvatarUrl}
           resolvedCvUrl={resolvedCvUrl}
+          onAvatarError={handleAvatarError}
         />
 
         <section id="about" className="section">

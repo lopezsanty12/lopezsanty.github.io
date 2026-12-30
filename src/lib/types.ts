@@ -125,3 +125,9 @@ export interface PortfolioData {
   skillCategories: SkillCategoryData[];
   source: 'amplify' | 'seed';
 }
+
+export interface ResolvedPortfolioAssets {
+  avatarUrl: string;
+  cvUrl: string;
+  projectCoverUrls: Record<string, string>;
+}

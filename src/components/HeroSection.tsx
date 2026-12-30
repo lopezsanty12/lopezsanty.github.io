@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { ArrowUpRight, Download, Github, Linkedin, Mail, MapPin } from 'lucide-react';
 import { UI_COPY, pickLocale } from '@/lib/i18n';
-import { sanitizeHttpUrl, sanitizeMailtoHref } from '@/lib/security';
+import { sanitizeAssetUrl, sanitizeHttpUrl, sanitizeMailtoHref } from '@/lib/security';
 import type { Locale, SiteProfileData } from '@/lib/types';
 
 interface HeroSectionProps {
@@ -11,6 +11,7 @@ interface HeroSectionProps {
   profile: SiteProfileData;
   resolvedAvatarUrl: string;
   resolvedCvUrl: string;
+  onAvatarError?: () => void;
 }
 
 export default function HeroSection({
@@ -18,12 +19,14 @@ export default function HeroSection({
   profile,
   resolvedAvatarUrl,
   resolvedCvUrl,
+  onAvatarError,
 }: HeroSectionProps) {
   const t = UI_COPY[locale].hero;
   const headline = pickLocale(locale, profile.headlineEs, profile.headlineEn);
   const subheadline = pickLocale(locale, profile.subheadlineEs, profile.subheadlineEn);
   const location = pickLocale(locale, profile.locationEs, profile.locationEn);
   const currentRole = pickLocale(locale, profile.currentRoleEs, profile.currentRoleEn);
+  const safeAvatarUrl = sanitizeAssetUrl(resolvedAvatarUrl);
   const safeCvUrl = sanitizeHttpUrl(resolvedCvUrl);
   const safeGithubUrl = sanitizeHttpUrl(profile.githubUrl);
   const safeLinkedinUrl = sanitizeHttpUrl(profile.linkedinUrl);
@@ -109,14 +112,19 @@ export default function HeroSection({
 
           <div className="portrait-stage">
             <div className="portrait-halo">
-              <Image
-                src={resolvedAvatarUrl || '/assets/profile.png'}
-                alt={profile.fullName}
-                className="portrait-img"
-                width={268}
-                height={268}
-                priority
-              />
+              {safeAvatarUrl ? (
+                <Image
+                  src={safeAvatarUrl}
+                  alt={profile.fullName}
+                  className="portrait-img"
+                  width={268}
+                  height={268}
+                  priority
+                  onError={onAvatarError}
+                />
+              ) : (
+                <div className="portrait-img" aria-hidden="true" />
+              )}
             </div>
             <div className="portrait-caption">
               <strong>{currentRole}</strong>

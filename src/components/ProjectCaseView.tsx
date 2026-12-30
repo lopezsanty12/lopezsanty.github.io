@@ -19,6 +19,8 @@ interface ProjectCaseViewProps {
   project: ProjectData;
   otherProjects: ProjectData[];
   profile: SiteProfileData;
+  initialCoverUrl?: string;
+  initialOtherCovers?: Record<string, string>;
   isAmplifyLive: boolean;
 }
 
@@ -26,6 +28,8 @@ export default function ProjectCaseView({
   project,
   otherProjects,
   profile,
+  initialCoverUrl,
+  initialOtherCovers,
   isAmplifyLive,
 }: ProjectCaseViewProps) {
   const [locale, setLocaleState, localeHydrated] = useLocalStorage<Locale>(
@@ -38,10 +42,14 @@ export default function ProjectCaseView({
     'dark',
     THEMES
   );
+  const coverIsS3 = isS3StoragePath(project.coverImagePath);
   const [coverUrl, setCoverUrl] = useState<string>(
-    sanitizeAssetUrl(project.coverImagePath) || '/assets/project-web-infra.jpg'
+    sanitizeAssetUrl(initialCoverUrl) ||
+      (!coverIsS3
+        ? sanitizeAssetUrl(project.coverImagePath) || '/assets/project-web-infra.jpg'
+        : '')
   );
-  const [otherCovers, setOtherCovers] = useState<Record<string, string>>({});
+  const [otherCovers, setOtherCovers] = useState<Record<string, string>>(initialOtherCovers ?? {});
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -58,30 +66,40 @@ export default function ProjectCaseView({
     let active = true;
 
     async function loadCovers() {
-      if (isS3StoragePath(project.coverImagePath)) {
-        const resolved = await resolveAssetUrl(project.coverImagePath);
-        if (active && resolved) setCoverUrl(sanitizeAssetUrl(resolved) || coverUrl);
-      }
-
-      const entries = await Promise.all(
-        otherProjects.map(async (item) => {
-          if (!isS3StoragePath(item.coverImagePath)) {
-            return [
-              item.slug,
-              sanitizeAssetUrl(item.coverImagePath) || '/assets/project-web-infra.jpg',
-            ] as const;
-          }
-          const url = await resolveAssetUrl(item.coverImagePath);
-          return [item.slug, sanitizeAssetUrl(url) || '/assets/project-web-infra.jpg'] as const;
-        })
+      const needsMainCover = coverIsS3 && !initialCoverUrl;
+      const missingOthers = otherProjects.filter(
+        (item) => isS3StoragePath(item.coverImagePath) && !initialOtherCovers?.[item.slug]
       );
 
-      if (active) {
-        const map: Record<string, string> = {};
-        for (const [k, v] of entries) {
-          map[k] = v;
+      if (!needsMainCover && missingOthers.length === 0) {
+        return;
+      }
+
+      if (needsMainCover) {
+        const resolved = await resolveAssetUrl(project.coverImagePath);
+        if (active && resolved) {
+          const safe = sanitizeAssetUrl(resolved);
+          if (safe) setCoverUrl(safe);
         }
-        setOtherCovers(map);
+      }
+
+      if (missingOthers.length > 0) {
+        const entries = await Promise.all(
+          missingOthers.map(async (item) => {
+            const url = await resolveAssetUrl(item.coverImagePath);
+            return [item.slug, sanitizeAssetUrl(url)] as const;
+          })
+        );
+
+        if (active) {
+          const updates: Record<string, string> = {};
+          for (const [k, v] of entries) {
+            if (v) updates[k] = v;
+          }
+          if (Object.keys(updates).length > 0) {
+            setOtherCovers((prev) => ({ ...prev, ...updates }));
+          }
+        }
       }
     }
 
@@ -89,8 +107,7 @@ export default function ProjectCaseView({
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project.coverImagePath, otherProjects]);
+  }, [coverIsS3, initialCoverUrl, initialOtherCovers, project.coverImagePath, otherProjects]);
 
   const t = UI_COPY[locale].projects;
   const title = pickLocale(locale, project.titleEs, project.titleEn);
@@ -184,7 +201,7 @@ export default function ProjectCaseView({
           </header>
 
           <div className="case-cover-frame">
-            <Image src={coverUrl} alt={title} width={1200} height={630} priority />
+            {coverUrl && <Image src={coverUrl} alt={title} width={1200} height={630} priority />}
           </div>
 
           <div className="case-content-grid">
@@ -250,21 +267,25 @@ export default function ProjectCaseView({
                 {otherProjects.map((item) => {
                   const itemTitle = pickLocale(locale, item.titleEs, item.titleEn);
                   const itemSummary = pickLocale(locale, item.summaryEs, item.summaryEn);
+                  const itemIsS3 = isS3StoragePath(item.coverImagePath);
                   const itemCover =
                     otherCovers[item.slug] ||
-                    sanitizeAssetUrl(item.coverImagePath) ||
-                    '/assets/project-web-infra.jpg';
+                    (!itemIsS3
+                      ? sanitizeAssetUrl(item.coverImagePath) || '/assets/project-web-infra.jpg'
+                      : '');
 
                   return (
                     <article key={item.slug} className="project-card">
                       <div className="project-media">
-                        <Image
-                          src={itemCover}
-                          alt={itemTitle}
-                          width={800}
-                          height={450}
-                          loading="lazy"
-                        />
+                        {itemCover && (
+                          <Image
+                            src={itemCover}
+                            alt={itemTitle}
+                            width={800}
+                            height={450}
+                            loading="lazy"
+                          />
+                        )}
                       </div>
                       <div className="project-body">
                         <div className="project-meta">
